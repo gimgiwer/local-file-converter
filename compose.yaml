@@ -1,0 +1,17 @@
+services:
+  converter:
+    build: .
+    container_name: file-converter-api
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      STORAGE_DIR: /app/storage
+    volumes:
+      - converter_storage:/app/storage
+
+volumes:
+  converter_storage:

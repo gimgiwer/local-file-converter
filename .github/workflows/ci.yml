@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install system conversion and archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libreoffice-writer \
+            fonts-dejavu-core \
+            fonts-liberation \
+            ghostscript \
+            poppler-utils \
+            zstd \
+            7zip \
+            xz-utils \
+            bzip2 \
+            lz4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run format check
+        run: uv run ruff format --check
+
+      - name: Run lint check
+        run: uv run ruff check --output-format=concise
+
+      - name: Run tests
+        run: uv run pytest -q --tb=short

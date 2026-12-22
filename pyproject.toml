@@ -1,0 +1,41 @@
+[project]
+name = "file-converter-api"
+version = "0.1.0"
+description = "REST API for converting office documents and images, batch archiving (tar.zst / 7z), and PDF tools."
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "pillow>=11.0",
+    "pillow-heif>=0.21",
+    "pypdf>=5.0",
+    "python-dotenv>=1.0",
+    "python-multipart>=0.0.12",
+    "uvicorn[standard]>=0.32",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.0",
+    "pytest>=8.3",
+    "python-docx>=1.1",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/file_converter"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
