@@ -14,7 +14,7 @@ class Settings:
     storage_dir: Path
     file_ttl_seconds: int = 1800
     cleanup_interval_seconds: int = 60
-    max_file_size_bytes: int = 25 * 1024 * 1024
+    max_file_size_bytes: int = 512 * 1024 * 1024
     max_batch_files: int = 20
     max_concurrent_jobs: int = 4
     max_image_pixels: int = 40_000_000
@@ -38,7 +38,7 @@ def _read_int(name: str, default: int, minimum: int = 1) -> int:
 def load_settings() -> Settings:
     load_dotenv(override=False)
     storage_dir = Path(os.getenv("STORAGE_DIR", "./storage")).expanduser().resolve()
-    max_file_size_mb = _read_int("MAX_FILE_SIZE_MB", 25, minimum=1)
+    max_file_size_mb = _read_int("MAX_FILE_SIZE_MB", 512, minimum=1)
     default_locale = os.getenv("DEFAULT_LOCALE", "en").strip().lower() or "en"
     return Settings(
         storage_dir=storage_dir,

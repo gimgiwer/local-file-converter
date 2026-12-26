@@ -1,12 +1,13 @@
 [project]
 name = "file-converter-api"
 version = "0.1.0"
-description = "REST API for converting office documents and images, batch archiving (tar.zst / 7z), and PDF tools."
+description = "Local REST API and web UI for document, image, audio, video and PDF conversion."
 readme = "README.md"
-license = { text = "GPL-3.0-or-later" }
+license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.118",
+    "fastapi-offline>=1.7.7",
     "pillow>=11.0",
     "pillow-heif>=0.21",
     "pypdf>=5.0",

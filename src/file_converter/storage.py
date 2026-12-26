@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
+import tempfile
 import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -33,7 +33,13 @@ class ArtifactMeta(BaseModel):
 def sanitize_filename(filename: str, fallback: str = "file") -> str:
     """Strip directory parts, unsafe chars, and leading dashes so CLI tools never misread flags."""
     normalized = unicodedata.normalize("NFC", Path(filename).name).strip()
-    return _SAFE_NAME_RE.sub("_", normalized).strip("._-")[:180] or fallback
+    name = _SAFE_NAME_RE.sub("_", normalized).strip("._-") or fallback
+    # Leave room for page numbers and duplicate suffixes under the filesystem byte limit.
+    suffix = Path(name).suffix
+    if len(suffix) > 16:
+        suffix = ""
+    stem = name.removesuffix(suffix).encode()[:180].decode(errors="ignore")
+    return stem + suffix
 
 
 def validate_file_id(file_id: str) -> str:
@@ -53,8 +59,9 @@ def _read_meta(entry_dir: Path) -> ArtifactMeta | None:
 
 
 class ArtifactStore:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, ttl_seconds: int = 1800) -> None:
         self.root = root
+        self.ttl_seconds = ttl_seconds
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _entry_dir(self, file_id: str) -> Path:
@@ -71,29 +78,27 @@ class ArtifactStore:
         extra: dict[str, object] | None = None,
     ) -> ArtifactMeta:
         file_id = uuid4().hex
-        entry_dir = self.root / file_id
-        entry_dir.mkdir(parents=True, exist_ok=False)
+        # Only publish complete entries. Cleanup ignores the staging directory.
+        with tempfile.TemporaryDirectory(dir=self.root, prefix=".saving-") as temp:
+            staging = Path(temp)
+            safe_name = sanitize_filename(filename)
+            dest_path = staging / safe_name
+            shutil.copy2(source_path, dest_path)
 
-        safe_name = sanitize_filename(filename)
-        dest_path = entry_dir / safe_name
-        shutil.copy2(source_path, dest_path)
-
-        now = datetime.now(UTC)
-        meta = ArtifactMeta(
-            file_id=file_id,
-            filename=safe_name,
-            media_type=media_type,
-            size_bytes=dest_path.stat().st_size,
-            source_format=source_format,
-            target_format=target_format,
-            created_at=now,
-            expires_at=now + timedelta(seconds=ttl_seconds),
-            extra=dict(extra) if extra else {},
-        )
-        # Write atomically so concurrent readers never observe truncated JSON.
-        tmp_meta = entry_dir / "meta.json.tmp"
-        tmp_meta.write_text(meta.model_dump_json(indent=2), encoding="utf-8")
-        os.replace(tmp_meta, entry_dir / "meta.json")
+            now = datetime.now(UTC)
+            meta = ArtifactMeta(
+                file_id=file_id,
+                filename=safe_name,
+                media_type=media_type,
+                size_bytes=dest_path.stat().st_size,
+                source_format=source_format,
+                target_format=target_format,
+                created_at=now,
+                expires_at=now + timedelta(seconds=ttl_seconds),
+                extra=dict(extra) if extra else {},
+            )
+            (staging / "meta.json").write_text(meta.model_dump_json(), encoding="utf-8")
+            staging.rename(self.root / file_id)
         return meta
 
     def get_artifact(self, file_id: str) -> tuple[Path, ArtifactMeta]:
@@ -122,12 +127,23 @@ class ArtifactStore:
         if not self.root.exists():
             return 0
         now = datetime.now(UTC)
+        staging_cutoff = now.timestamp() - max(300, self.ttl_seconds)
         removed = 0
         for entry_dir in list(self.root.iterdir()):
-            if not entry_dir.is_dir() or not _FILE_ID_RE.fullmatch(entry_dir.name):
+            try:
+                if not entry_dir.is_dir():
+                    continue
+                if entry_dir.name.startswith(".saving-"):
+                    if entry_dir.stat().st_mtime < staging_cutoff:
+                        shutil.rmtree(entry_dir, ignore_errors=True)
+                        removed += 1
+                    continue
+                if not _FILE_ID_RE.fullmatch(entry_dir.name):
+                    continue
+                meta = _read_meta(entry_dir)
+                if meta is None or now >= meta.expires_at:
+                    shutil.rmtree(entry_dir, ignore_errors=True)
+                    removed += 1
+            except OSError:
                 continue
-            meta = _read_meta(entry_dir)
-            if meta is None or now >= meta.expires_at:
-                shutil.rmtree(entry_dir, ignore_errors=True)
-                removed += 1
         return removed
