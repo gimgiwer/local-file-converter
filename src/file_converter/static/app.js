@@ -1,66 +1,102 @@
 (() => {
 	const SVG_NS = "http://www.w3.org/2000/svg";
-	const ALIASES = { jpg: "jpeg", tif: "tiff", heif: "heic" };
-	const RENDERABLE = new Set([
-		"png",
-		"jpeg",
-		"webp",
-		"avif",
-		"gif",
-		"bmp",
-		"ico",
-	]);
-	const QUALITY_FMTS = new Set(["jpeg", "webp", "avif"]);
-	const DEFAULT_TARGETS = ["pdf", "webp", "jpeg", "png", "avif"];
-	const DEFAULT_ARCHIVES = [
-		"zip",
-		"7z",
-		"tar.zst",
-		"tar.xz",
-		"tar.lz4",
-		"tar.gz",
-		"tar.bz2",
-		"tar",
-	];
+	const queryLang = new URLSearchParams(location.search).get("lang");
+	const QUALITY_FMTS = new Set(["jpeg", "webp", "avif", "heic"]);
+	const FORMAT_NAMES = {
+		opus: "Opus",
+		webp: "WebP",
+		webm: "WebM",
+		alac: "ALAC (.m4a)",
+		wv: "WavPack",
+		ogg: "Ogg Vorbis",
+		md: "Markdown",
+		m4a: "M4A (AAC)",
+		h264: "H.264",
+		hevc: "H.265 (HEVC)",
+		mpeg4: "MPEG-4",
+		aiff: "AIFF",
+	};
+	const formatName = (fmt) => FORMAT_NAMES[fmt] || fmt.toUpperCase();
+
+	const LOSSLESS_AUDIO = new Set(["flac", "alac", "wav", "wv", "aiff"]);
 	const PDF_DROP_HINTS = {
 		merge: "drop_pdf_hint",
 		images: "drop_images_hint",
+		"images-out": "drop_images_out_hint",
 		split: "drop_split_hint",
 		compress: "drop_compress_hint",
 	};
+
 	const PDF_SUBMIT_LABELS = {
 		merge: "btn_merge",
 		images: "btn_images_pdf",
+		"images-out": "btn_images_out",
 		split: "btn_split",
 		compress: "btn_compress",
 	};
-	const VALID_THEMES = new Set(["light", "dark", "amoled"]);
+	const VALID_THEMES = new Set(["light", "dark"]);
+	const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 	const THEME_OPTIONS = [
 		["auto", "ic-auto-theme", "theme_auto"],
 		["light", "ic-sun", "theme_light"],
 		["dark", "ic-moon", "theme_dark"],
-		["amoled", "ic-contrast", "theme_amoled"],
 	];
 
+	function readStore(key) {
+		try {
+			return localStorage.getItem(key);
+		} catch {
+			return null;
+		}
+	}
+	function writeStore(key, val) {
+		try {
+			localStorage.setItem(key, val);
+		} catch {}
+	}
+	function removeStore(key) {
+		try {
+			localStorage.removeItem(key);
+		} catch {}
+	}
+
+	// Split, compress and image export work on the same single PDF.
+	const pdfQueues = { merge: [], images: [], single: [] };
+	const pdfQueue = (mode) => pdfQueues[mode] ?? pdfQueues.single;
 	const state = {
 		locale: "en",
-		localeMode: localStorage.getItem("fc_locale") || "auto",
-		themeMode: localStorage.getItem("fc_theme") || "auto",
+		localeMode: queryLang || readStore("fc_locale") || "auto",
+		themeMode: readStore("fc_theme") || "auto",
+		pureBlack: readStore("fc_pure_black") === "true",
 		ui: {},
 		formats: {
 			image_inputs: [],
-			conversions: {},
-			archive_formats: DEFAULT_ARCHIVES,
+			video_outputs: [],
+			audio_outputs: [],
+			documents: [],
+			archive_formats: [],
 		},
 		convFiles: [],
-		convTarget: "pdf",
+		convTarget: null,
 		convArchive: "tar.zst",
 		pdfMode: "merge",
-		pdfFiles: [],
+		get pdfFiles() {
+			return pdfQueue(this.pdfMode);
+		},
 		pdfArchive: "tar.zst",
+		pdfImageFormat: "png",
+		pdfImageArchive: "zip",
 		pdfPreset: "ebook",
-		lastUrl: null,
 	};
+	if (state.themeMode === "amoled") {
+		state.themeMode = "dark";
+		state.pureBlack = true;
+		writeStore("fc_theme", "dark");
+		writeStore("fc_pure_black", "true");
+	}
+	let formatsReady = false;
+	let formatsFailed = false;
+	let quickTarget = null;
 
 	const $ = (id) => document.getElementById(id);
 	const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -105,43 +141,9 @@
 		);
 	}
 
-	function initLiquidRefractionMap() {
-		const feImage = $("lg-disp-map");
-		if (!feImage) return;
-		// 2x supersampled Snell-profile capsule bezel map (neutral 128,128 interior, alpha 255).
-		const w = 256;
-		const h = 128;
-		const canvas = document.createElement("canvas");
-		canvas.width = w;
-		canvas.height = h;
-		const ctx = canvas.getContext("2d");
-		if (!ctx) return;
-		const img = ctx.createImageData(w, h);
-		const data = img.data;
-		for (let y = 0; y < h; y++) {
-			const ny = (y / (h - 1)) * 2 - 1;
-			for (let x = 0; x < w; x++) {
-				const nx = (x / (w - 1)) * 2 - 1;
-				const edgeX = Math.max(0, (Math.abs(nx) - 0.8) / 0.2);
-				const edgeY = Math.max(0, (Math.abs(ny) - 0.6) / 0.4);
-				const dist = Math.min(1, Math.hypot(edgeX, edgeY));
-				const bend = dist > 0 ? Math.sin(dist * (Math.PI / 2)) * dist : 0;
-				const dx = Math.sign(nx) * bend * 0.78;
-				const dy = Math.sign(ny) * bend * 0.82;
-				const idx = (y * w + x) * 4;
-				data[idx] = Math.round(128 + dx * 127);
-				data[idx + 1] = Math.round(128 + dy * 127);
-				data[idx + 2] = 128;
-				data[idx + 3] = 255;
-			}
-		}
-		ctx.putImageData(img, 0, 0);
-		feImage.setAttribute("href", canvas.toDataURL("image/png"));
-	}
-
 	function bindLiquidButtons() {
 		const selector =
-			".primary-pill, .glass-chip, .glass-icon-btn, .glass-icon-link, .dl-pill, .drop-badge";
+			".primary-pill, .drop-title, .glass-chip, .glass-icon-btn, .glass-icon-link, .dl-pill";
 		let seq = 0;
 		const getKey = (el) => {
 			if (!el.dataset.liq) {
@@ -206,6 +208,41 @@
 		}
 	}
 
+	function bindPhysicalMenuSwitches() {
+		const rule = ".menu-switch[data-dragging] .menu-switch-thumb";
+		let drag;
+		document.addEventListener("pointerdown", (event) => {
+			const track = event.target.closest(".menu-switch");
+			if (!track || event.button !== 0) return;
+			track.setPointerCapture(event.pointerId);
+			drag = { track, id: event.pointerId, start: event.clientX, moved: false };
+		});
+		document.addEventListener("pointermove", (event) => {
+			if (event.pointerId !== drag?.id) return;
+			const dx = event.clientX - drag.start;
+			if (!drag.moved && Math.abs(dx) < 3) return;
+			drag.moved = true;
+			drag.track.dataset.dragging = "true";
+			drag.x = Math.max(0, Math.min(16, (state.pureBlack ? 16 : 0) + dx));
+			setDynRule(rule, `--switch-x:${drag.x}px;--switch-scale:1.06`);
+		});
+		for (const name of ["pointerup", "pointercancel"]) {
+			document.addEventListener(name, (event) => {
+				if (event.pointerId !== drag?.id) return;
+				const { track, moved, x } = drag;
+				drag = null;
+				delete track.dataset.dragging;
+				setDynRule(rule, null);
+				if (!moved || name === "pointercancel") return;
+				// A drag can be followed by a click on this same switch.
+				const stop = (click) => click.stopPropagation();
+				track.addEventListener("click", stop, { once: true });
+				setTimeout(() => track.removeEventListener("click", stop), 0);
+				if (x > 8 !== state.pureBlack) track.closest("button").click();
+			});
+		}
+	}
+
 	function t(key, vars = {}) {
 		const raw = state.ui[key] || key;
 		return raw.replace(/\{(\w+)\}/g, (_, name) =>
@@ -214,32 +251,381 @@
 	}
 
 	function formatBytes(bytes) {
-		if (bytes < 1024) return `${bytes} B`;
-		if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
-		return `${(bytes / 1048576).toFixed(2)} MB`;
+		const unit = bytes < 1024 ? 0 : bytes < 1048576 ? 1 : 2;
+		const amount = (bytes / 1024 ** unit).toLocaleString(state.locale, {
+			maximumFractionDigits: unit,
+		});
+		return `${amount}\u00a0${t(["unit_b", "unit_kb", "unit_mb"][unit])}`;
+	}
+
+	function pageCount(n) {
+		return t(n === 1 ? "one_page" : "pages_count", { n });
 	}
 
 	function guessExt(filename) {
 		const dot = filename.lastIndexOf(".");
 		if (dot === -1) return "";
 		const ext = filename.slice(dot + 1).toLowerCase();
-		return ALIASES[ext] || ext;
+		return state.formats.aliases?.[ext] || ext;
 	}
 
+	function fileAlert(message = "") {
+		const box = $("file-alert");
+		box.hidden = !message;
+		box.textContent = message;
+	}
 	function revokePreview(item) {
-		if (item.url) {
-			URL.revokeObjectURL(item.url);
-			item.url = null;
+		item.controller?.abort();
+		if (item.url) URL.revokeObjectURL(item.url);
+	}
+	function details(item) {
+		const m = item.info;
+		if (!m) return item.error || t("checking");
+		const parts = [formatName(item.ext), formatBytes(item.file.size)];
+		if (m.width && m.height) parts.push(`${m.width} × ${m.height}`);
+		if (m.pages) parts.push(pageCount(m.pages));
+		if (m.duration && m.duration < 86400)
+			parts.push(
+				new Date(m.duration * 1000)
+					.toISOString()
+					.slice(m.duration >= 3600 ? 11 : 14, m.duration < 1 ? 22 : 19),
+			);
+		for (const codec of [m.video_codec, m.audio_codec])
+			if (codec && codec !== item.ext) parts.push(formatName(codec));
+		if (m.sample_rate) parts.push(`${Number(m.sample_rate) / 1000} kHz`);
+		if (m.channels === 1 || m.channels === 2)
+			parts.push(t(m.channels === 1 ? "mono" : "stereo"));
+		return parts.join("  ·  ");
+	}
+	function renderPreview(id, items) {
+		const box = $(id);
+		const item = items.length === 1 ? items[0] : null;
+		if (item?.info && box.current === item) return;
+		box.current = item?.info ? item : null;
+		box.replaceChildren();
+		box.hidden = true;
+		if (!item?.info) return;
+		const m = item.info;
+		if (m.thumbnail) {
+			const img = createElement("img", "preview-image");
+			img.alt = item.file.name;
+			img.src = m.thumbnail;
+			box.append(img);
+		} else if (m.kind === "audio" || m.kind === "video") {
+			const player = createElement(m.kind, "player");
+			player.controls = true;
+			player.preload = "metadata";
+			player.setAttribute("aria-label", item.file.name);
+			player.addEventListener("error", () =>
+				player.replaceWith(createElement("span", "drop-hint", t("preview_na"))),
+			);
+			item.url ||= URL.createObjectURL(item.file);
+			player.src = item.url;
+			box.append(player);
+		} else return;
+		box.hidden = false;
+	}
+	const checks = [];
+	let running = 0;
+	function pump() {
+		while (checks.length && running < 2) {
+			const item = checks.shift();
+			if (item.controller.signal.aborted) continue;
+			running++;
+			inspect(item).finally(() => {
+				running--;
+				pump();
+			});
 		}
 	}
-
-	function wrapFile(file) {
-		const ext = guessExt(file.name);
-		return {
+	async function inspect(item) {
+		const {
 			file,
-			ext,
-			url: RENDERABLE.has(ext) ? URL.createObjectURL(file) : null,
-		};
+			controller: { signal },
+		} = item;
+		try {
+			const form = new FormData();
+			form.append("file", file);
+			const response = await fetch(
+				`/api/v1/inspect?lang=${encodeURIComponent(state.locale)}`,
+				{ method: "POST", body: form, signal },
+			);
+			const data = await response.json().catch(() => null);
+			if (!response.ok) item.error = data?.detail || t("format_unknown");
+			else if (!data) {
+				item.error = t("status_error", {
+					status: response.status,
+					detail: response.statusText || "",
+				});
+			} else {
+				item.ext = data.source_format;
+				item.info = data;
+			}
+		} catch (err) {
+			if (!signal.aborted)
+				item.error = t("network_error", { detail: String(err) });
+		}
+		if (signal.aborted) return;
+		if (state.convFiles.includes(item)) {
+			const mode = state.convFiles.length > 1 ? "merge" : "images-out";
+			if (
+				state.convFiles.every((x) => x.info?.kind === "pdf") &&
+				!pdfQueue(mode).length
+			) {
+				moveToPdf(mode);
+			} else updateConvert();
+		} else if (state.pdfFiles.includes(item)) updatePdf();
+	}
+	function moveToPdf(mode) {
+		const queue = pdfQueue(mode);
+		if (queue.length) {
+			fileAlert(t("pdf_move_hint"));
+			return;
+		}
+		queue.push(...state.convFiles);
+		state.convFiles = [];
+		$("tab-pdf").click();
+		document.querySelector(`[data-mode="${mode}"]`).click();
+		resetExport();
+		resetPdf();
+	}
+	function addFiles(files, pdf = false) {
+		if (!formatsReady || !files.length) return;
+		const list = pdf ? state.pdfFiles : state.convFiles;
+		const single = list === pdfQueues.single;
+		const { max_batch_files: count, max_file_size_mb: size } = state.formats;
+		if (single && files.length > 1) {
+			fileAlert(t("one_file"));
+			return;
+		}
+		if (!single && files.length + list.length > count) {
+			fileAlert(t("limit_batch", { n: count }));
+			return;
+		}
+		if (files.some((file) => file.size > size * 1048576)) {
+			fileAlert(t("limit_size", { n: size }));
+			return;
+		}
+		fileAlert();
+		if (single) for (const item of list.splice(0)) revokePreview(item);
+		if (!pdf && !list.length) state.convTarget = quickTarget;
+		quickTarget = null;
+		for (const file of files) {
+			const item = {
+				file,
+				ext: guessExt(file.name),
+				controller: new AbortController(),
+			};
+			checks.push(item);
+			list.push(item);
+		}
+		if (pdf) resetPdf();
+		else resetExport();
+		pump();
+	}
+	function preferredFormats(items) {
+		const { kind } = items[0].info;
+		if (kind === "image") return ["webp", "jpeg", "png", "avif", "pdf"];
+		if (kind === "video")
+			return ["mp4", "webm", "mkv", "opus", "mp3", "m4a", "gif"];
+		if (kind === "audio") return ["opus", "flac", "mp3", "wav", "m4a"];
+		return ["pdf", "docx", "xlsx", "pptx", "txt", "md", "csv", "epub"];
+	}
+	function commonTargets(items) {
+		if (!items.every((i) => i.info && i.info.kind !== "pdf")) return [];
+		const all = items[0].info.targets.filter((x) =>
+			items.every((i) => i.info.targets.includes(x)),
+		);
+		return [
+			...new Set([
+				...preferredFormats(items).filter((x) => all.includes(x)),
+				...all,
+			]),
+		];
+	}
+	function chooseFormat(fmt) {
+		state.convTarget = fmt;
+		resetExport();
+	}
+	function renderFormats(select, allowed, target) {
+		select.replaceChildren();
+		const formats = state.formats;
+		const grouped = allowed.some(
+			(x) => formats.video_outputs.includes(x) && x !== "gif",
+		);
+		if (grouped) {
+			for (const kind of ["video", "audio"]) {
+				const group = document.createElement("optgroup");
+				group.label = t(`tech_${kind}`);
+				for (const fmt of allowed.filter((x) =>
+					formats[`${kind}_outputs`].includes(x),
+				))
+					group.append(new Option(formatName(fmt), fmt));
+				if (group.children.length) select.append(group);
+			}
+		} else
+			for (const fmt of allowed)
+				select.append(new Option(formatName(fmt), fmt));
+		select.disabled = !target;
+		select.value = target || "";
+		const chips = $("short-formats");
+		chips.replaceChildren();
+		chips.hidden = allowed.length < 3;
+		if (chips.hidden) return;
+		for (const fmt of allowed.slice(0, 4)) {
+			const chip = createElement("button", "glass-chip", formatName(fmt));
+			chip.classList.toggle("active", target === fmt);
+			chip.setAttribute("aria-pressed", String(target === fmt));
+			chip.addEventListener("click", () => {
+				chooseFormat(fmt);
+				chips.querySelector(".active")?.focus({ preventScroll: true });
+			});
+			chips.append(chip);
+		}
+	}
+	function updateConvert() {
+		const files = state.convFiles;
+		const count = files.length;
+		$("conv-settings").hidden = !count;
+		$("conv-list-wrap").hidden = !count;
+		$("shortcuts").hidden = !!count;
+		$("conv-dropzone").classList.toggle("has-files", !!count);
+		$("choose-label").textContent = formatsFailed
+			? t("formats_error")
+			: t(count ? "add_files" : "drop_title");
+		$("conv-count").textContent = String(count);
+		renderPreview("conv-preview", files);
+		renderList($("conv-list"), files, false, null, (index) => {
+			revokePreview(files[index]);
+			files.splice(index, 1);
+			resetExport();
+		});
+		if (!count) return;
+		const formats = state.formats;
+		const waiting = files.some((x) => !x.info && !x.error);
+		const allowed = commonTargets(files);
+		if (!waiting && state.convTarget === "swap-image")
+			state.convTarget = allowed.includes("jpeg") ? "jpeg" : "png";
+		if (!waiting && state.convTarget === "extract") {
+			const audio = allowed.filter((fmt) =>
+				formats.audio_outputs?.includes(fmt),
+			);
+			const compatible = audio.find((fmt) =>
+				files.every((item) => item.info.copy_targets.includes(fmt)),
+			);
+			$("conv-copy").checked = !!compatible;
+			state.convTarget = compatible || "opus";
+			if (!audio.length && files.every((item) => item.info))
+				fileAlert(t("no_sound"));
+		}
+		const target = allowed.includes(state.convTarget)
+			? state.convTarget
+			: allowed[0];
+		if (!waiting) state.convTarget = target;
+		renderFormats($("conv-formats"), allowed, target);
+		const message = $("conv-no-match");
+		message.hidden = Boolean(target);
+		const allPdf = files.every((i) => i.info?.kind === "pdf");
+		const isImage = files.every((i) => i.info?.kind === "image");
+		const documents = files.every((i) => i.info?.kind === "document");
+		const media = files.every((i) => ["audio", "video"].includes(i.info?.kind));
+		$("assemble").hidden = !((isImage && count > 1) || allPdf);
+		$("assemble").textContent = t(allPdf ? "open_pdf" : "pdf_move");
+		if (!target)
+			message.textContent = t(
+				waiting
+					? "checking"
+					: allPdf
+						? "no_pdf_conversion"
+						: count > 1
+							? "no_compatible"
+							: "format_unknown",
+			);
+		const video = media && formats.video_outputs?.includes(target);
+		const audio =
+			media &&
+			target &&
+			target !== "gif" &&
+			files.every((i) => i.info.has_audio);
+		const canCopy =
+			!!target &&
+			media &&
+			files.every((i) => i.info.copy_targets.includes(target));
+		$("opt-copy").hidden = !canCopy;
+		const copy = canCopy && $("conv-copy").checked;
+		const codecs = formats.video_codecs?.[target] || [];
+		$("opt-codec").hidden = copy || !video || codecs.length < 2;
+		const codec = $("conv-codec");
+		const preferred = codec.value;
+		codec.replaceChildren(
+			new Option(t("codec_auto"), "auto"),
+			...codecs.map((c) => new Option(formatName(c), c)),
+		);
+		if (codecs.includes(preferred)) codec.value = preferred;
+		$("opt-bitrate").hidden = copy || !audio || LOSSLESS_AUDIO.has(target);
+		$("opt-sound").hidden = copy || !audio;
+		$("opt-trim").hidden = copy || !media;
+		const channels = $("conv-channels").value;
+		const mono = channels
+			? channels === "1"
+			: files.some((i) => i.info?.channels === 1);
+		const cap = ["opus", "mkv", "webm"].includes(target)
+			? 256
+			: target === "ogg"
+				? 192
+				: Infinity;
+		for (const option of $("conv-bitrate").options) {
+			option.disabled = option.hidden = mono && Number(option.value) > cap;
+			if (option.disabled && option.selected) $("conv-bitrate").value = "";
+		}
+		const rate = $("conv-rate");
+		const prev = rate.value;
+		const rates = formats.sample_rates?.[target] || [];
+		rate.replaceChildren(
+			new Option(t("codec_auto"), ""),
+			...rates.map((r) => new Option(String(r), String(r))),
+		);
+		if (rates.includes(Number(prev))) rate.value = prev;
+		const webp = isImage && target === "webp";
+		$("opt-lossless").hidden = !(webp || (target === "pdf" && documents));
+		$("opt-lossless").querySelector("span").textContent = t(
+			webp ? "webp_lossless" : "lossless",
+		);
+		const quality = $("conv-quality");
+		if (quality.dataset.fmt !== target) {
+			quality.dataset.fmt = target || "";
+			quality.value = String(
+				{ jpeg: 90, webp: 82, avif: 75, heic: 85 }[target] || 85,
+			);
+			$("conv-quality-out").textContent = quality.value;
+		}
+		$("opt-quality").hidden =
+			copy ||
+			(webp && $("conv-lossless").checked) ||
+			!(QUALITY_FMTS.has(target) || (video && target !== "gif"));
+		$("opt-max-dim").hidden = copy || !(video || isImage);
+		$("opt-archive").hidden = count < 2 || !target;
+		$("conv-advanced").hidden =
+			!target ||
+			!$("conv-advanced").querySelector(".expander-body > :not([hidden])");
+		const hint = $("export-hint");
+		const key = files.some((x) => x.ext === "gif")
+			? "gif_hint"
+			: canCopy && !copy
+				? "media_hint"
+				: LOSSLESS_AUDIO.has(target)
+					? "lossless_hint"
+					: null;
+		hint.hidden = !key;
+		if (key) hint.textContent = t(key);
+		const btn = $("conv-submit");
+		btn.disabled = !target || btn.ariaBusy === "true";
+		if (btn.ariaBusy !== "true")
+			btn.textContent = !target
+				? t("btn_convert")
+				: count > 1
+					? t("btn_batch", { count })
+					: t("btn_convert_to", { format: formatName(target) });
 	}
 
 	function createElement(tag, className, text) {
@@ -268,6 +654,7 @@
 			btn.classList.toggle("active", selected);
 			if (btn.getAttribute("role") === "tab") {
 				btn.setAttribute("aria-selected", String(selected));
+				btn.tabIndex = selected ? 0 : -1;
 			} else {
 				btn.setAttribute("aria-pressed", String(selected));
 			}
@@ -292,63 +679,45 @@
 		};
 
 		let drag = null;
-		const finishDrag = (releaseX) => {
-			if (!drag) return;
-			const { segWidth, vx } = drag;
-			if (!reduceMotion.matches && typeof releaseX === "number") {
-				const momentum = Math.max(
-					-segWidth * 0.6,
-					Math.min(segWidth * 0.6, vx * 36),
-				);
-				const targetIdx = Math.round((releaseX + momentum) / segWidth);
-				const clamped = Math.max(0, Math.min(buttons.length - 1, targetIdx));
-				selectByIndex(clamped);
-			}
+		const finishDrag = (event) => {
+			if (drag?.id !== event.pointerId) return;
+			const index = Math.round(drag.lastX / drag.segWidth);
 			drag = null;
 			delete container.dataset.dragging;
 			setDynRule(ruleSel, null);
+			// Passing over another tool must not change its queue.
+			if (event.type === "pointerup")
+				selectByIndex(Math.max(0, Math.min(buttons.length - 1, index)));
 		};
 
 		container.addEventListener("pointerdown", (event) => {
-			if (event.button !== 0) return;
+			if (event.button !== 0 || !event.isPrimary || drag) return;
 			const rect = container.getBoundingClientRect();
-			const innerWidth = Math.max(1, rect.width - 8);
-			const segWidth = innerWidth / buttons.length;
-			const rawClickIdx = Math.floor(
-				Math.min(
-					0.9999,
-					Math.max(0, (event.clientX - rect.left - 4) / innerWidth),
-				) * buttons.length,
-			);
-			const activeIdx = Number(container.dataset.active || "0");
-			const startX = activeIdx * segWidth;
-			const grabOffset =
-				rawClickIdx === activeIdx
-					? event.clientX - (rect.left + 4 + startX)
-					: segWidth / 2;
+			const index = buttons.indexOf(event.target.closest("button"));
+			if (index < 0 || buttons[index].disabled) return;
+			const segWidth = buttons[0].getBoundingClientRect().width;
 			container.setPointerCapture(event.pointerId);
-			container.dataset.dragging = "true";
 			drag = {
+				id: event.pointerId,
+				start: event.clientX,
+				origin: index * segWidth,
 				rect,
 				segWidth,
-				maxX: Math.max(0, innerWidth - segWidth),
-				grabOffset,
-				lastX: startX,
+				maxX: segWidth * (buttons.length - 1),
+				lastX: index * segWidth,
 				lastT: performance.now(),
 				vx: 0,
+				vy: 0,
+				lastY: 0,
 			};
-			selectByIndex(rawClickIdx);
-			const initialX = Math.max(0, Math.min(drag.maxX, rawClickIdx * segWidth));
-			drag.lastX = initialX;
-			setDynRule(
-				ruleSel,
-				`--drag-x:${initialX.toFixed(1)}px;--drag-sx:1.05;--drag-sy:1.07;`,
-			);
 		});
 		container.addEventListener("pointermove", (event) => {
-			if (!drag) return;
+			if (drag?.id !== event.pointerId) return;
+			const dx = event.clientX - drag.start;
+			if (Math.abs(dx) < 4 && !container.dataset.dragging) return;
+			container.dataset.dragging = "true";
 			const now = performance.now();
-			const rawX = event.clientX - drag.rect.left - 4 - drag.grabOffset;
+			const rawX = drag.origin + dx;
 			let x = rawX;
 			if (rawX < 0) x = -rubberband(-rawX, drag.segWidth);
 			else if (rawX > drag.maxX) {
@@ -356,30 +725,32 @@
 			}
 			const dt = Math.max(8, now - drag.lastT);
 			const instVx = (x - drag.lastX) / dt;
+			const rawY = event.clientY - drag.rect.top - drag.rect.height / 2;
+			const y = rubberband(rawY, drag.rect.height * 0.42, 0.22);
+			const instVy = (y - drag.lastY) / dt;
 			drag.vx = drag.vx * 0.55 + instVx * 0.45;
+			drag.vy = drag.vy * 0.55 + instVy * 0.45;
 			drag.lastX = x;
+			drag.lastY = y;
 			drag.lastT = now;
 
 			if (!reduceMotion.matches) {
 				const speed = Math.min(1, Math.abs(drag.vx) * 0.9);
 				const sx = 1.05 + speed * 0.14;
 				const sy = 1.07 - speed * 0.11;
+				const rotate = Math.max(-7, Math.min(7, drag.vx * 20 + drag.vy * 8));
+				const ca = Math.min(
+					1,
+					Math.abs(drag.vx) * 1.4 + Math.abs(drag.vy) * 0.5,
+				);
 				setDynRule(
 					ruleSel,
-					`--drag-x:${x.toFixed(1)}px;--drag-sx:${sx.toFixed(3)};--drag-sy:${sy.toFixed(3)};`,
+					`--drag-x:${x.toFixed(1)}px;--drag-y:${y.toFixed(1)}px;--drag-r:${rotate.toFixed(2)}deg;--drag-sx:${sx.toFixed(3)};--drag-sy:${sy.toFixed(3)};--drag-ca:${ca.toFixed(3)};`,
 				);
 			}
-			const hoveredIdx = Math.max(
-				0,
-				Math.min(buttons.length - 1, Math.round(x / drag.segWidth)),
-			);
-			selectByIndex(hoveredIdx);
 		});
-		for (const endEvt of ["pointerup", "pointercancel"]) {
-			container.addEventListener(endEvt, () => {
-				finishDrag(drag ? drag.lastX : undefined);
-			});
-		}
+		for (const endEvt of ["pointerup", "pointercancel", "lostpointercapture"])
+			container.addEventListener(endEvt, finishDrag);
 		container.addEventListener("click", (event) => {
 			const target = event.target.closest(`[data-${attr}]`);
 			if (!target) return;
@@ -430,22 +801,33 @@
 		}
 	}
 
+	function setDropzonesDisabled(disabled) {
+		for (const id of ["conv-dropzone", "pdf-dropzone"]) {
+			const zone = $(id);
+			if (disabled) zone.setAttribute("aria-disabled", "true");
+			else zone.removeAttribute("aria-disabled");
+		}
+	}
+
 	function bindDropzone(zone, input, onFiles) {
-		zone.addEventListener("click", () => input.click());
+		zone.addEventListener("click", (event) => {
+			if (!formatsReady) return;
+			if (event.target !== input) input.click();
+		});
 		zone.addEventListener("keydown", (event) => {
 			if (event.key === "Enter" || event.key === " ") {
 				event.preventDefault();
-				input.click();
+				if (formatsReady) input.click();
 			}
 		});
 		input.addEventListener("change", () => {
-			if (input.files?.length) onFiles(Array.from(input.files));
+			if (formatsReady && input.files?.length) onFiles(Array.from(input.files));
 			input.value = "";
 		});
 		for (const name of ["dragenter", "dragover"]) {
 			zone.addEventListener(name, (event) => {
 				event.preventDefault();
-				zone.classList.add("drag-over");
+				if (formatsReady) zone.classList.add("drag-over");
 			});
 		}
 		for (const name of ["dragleave", "drop"]) {
@@ -455,19 +837,142 @@
 			});
 		}
 		zone.addEventListener("drop", (event) => {
-			if (event.dataTransfer?.files?.length) {
+			if (formatsReady && event.dataTransfer?.files?.length) {
 				onFiles(Array.from(event.dataTransfer.files));
 			}
 		});
 	}
 
+	function startReorder(event, index, onMove) {
+		if (
+			event.button !== 0 ||
+			!event.isPrimary ||
+			event.target.closest("button")
+		)
+			return;
+		if (event.pointerType === "touch" && !event.target.closest(".drag-handle"))
+			return;
+		const row = event.currentTarget;
+		const list = row.parentElement;
+		const rows = Array.from(list.children);
+		const centers = rows.map((el) => el.offsetTop + el.offsetHeight / 2);
+		const offset = event.clientY - row.getBoundingClientRect().top;
+		const controller = new AbortController();
+		const { signal } = controller;
+		let y = event.clientY;
+		let target = index;
+		let frame;
+		list.setPointerCapture(event.pointerId);
+
+		function position() {
+			const top = y - list.getBoundingClientRect().top - offset;
+			const center = top + row.offsetHeight / 2;
+			const next = centers.reduce(
+				(best, point, i) =>
+					Math.abs(point - center) < Math.abs(centers[best] - center)
+						? i
+						: best,
+				0,
+			);
+			if (next !== target) {
+				const sibling = list.children[next];
+				list.insertBefore(row, next < target ? sibling : sibling.nextSibling);
+				target = next;
+			}
+			const clamped = Math.max(
+				0,
+				Math.min(top, list.offsetHeight - row.offsetHeight),
+			);
+			setDynRule(".dragging-file", `--row-y:${clamped - row.offsetTop}px`);
+		}
+		function scroll() {
+			const edge =
+				document.querySelector(".glass-header").getBoundingClientRect().bottom +
+				44;
+			const speed = Math.min(0, y - edge) + Math.max(0, y - innerHeight + 56);
+			if (!speed) return;
+			const before = scrollY;
+			window.scrollBy(
+				0,
+				Math.sign(speed) * Math.min(16, Math.ceil(Math.abs(speed) / 4)),
+			);
+			if (scrollY !== before) {
+				position();
+				frame = requestAnimationFrame(scroll);
+			}
+		}
+		function finish(commit) {
+			controller.abort();
+			cancelAnimationFrame(frame);
+			if (list.hasPointerCapture(event.pointerId))
+				list.releasePointerCapture(event.pointerId);
+			if (!row.classList.contains("dragging-file")) return;
+			row.classList.remove("dragging-file");
+			setDynRule(".dragging-file", null);
+			if (!row.isConnected) return;
+			if (commit && target !== index) onMove(index, target - index);
+			else updatePdf();
+		}
+		list.addEventListener(
+			"pointermove",
+			(move) => {
+				if (move.pointerId !== event.pointerId) return;
+				y = move.clientY;
+				if (
+					Math.abs(y - event.clientY) < 4 &&
+					!row.classList.contains("dragging-file")
+				)
+					return;
+				row.classList.add("dragging-file");
+				position();
+				cancelAnimationFrame(frame);
+				frame = requestAnimationFrame(scroll);
+			},
+			{ signal },
+		);
+		for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+			list.addEventListener(
+				type,
+				(end) => {
+					if (end.pointerId === event.pointerId) finish(type === "pointerup");
+				},
+				{ signal },
+			);
+		}
+		document.addEventListener(
+			"keydown",
+			(key) => {
+				if (key.key === "Escape") finish(false);
+			},
+			{ signal },
+		);
+		window.addEventListener("blur", () => finish(false), { signal });
+	}
+
 	function renderList(listEl, items, reorderable, onMove, onRemove) {
+		// Inspection may finish while the user is moving a file.
+		if (
+			listEl.childElementCount === items.length &&
+			listEl.querySelector(".dragging-file")
+		)
+			return;
 		listEl.textContent = "";
 		items.forEach((item, index) => {
 			const row = createElement("li", "file-row");
-			if (item.url) {
+			if (reorderable && items.length > 1) {
+				row.classList.add("reorderable");
+				const handle = createElement("span", "drag-handle");
+				handle.title = t("reorder_files");
+				handle.append(createSvgIcon("ic-grip"));
+				row.append(handle);
+				row.addEventListener("pointerdown", (event) =>
+					startReorder(event, index, onMove),
+				);
+			}
+			if (item.info?.thumbnail) {
 				const img = createElement("img", "thumb");
-				img.src = item.url;
+				img.draggable = false;
+				img.src = item.info.thumbnail;
 				img.alt = "";
 				row.append(img);
 			} else {
@@ -479,11 +984,19 @@
 			const meta = createElement("div", "file-meta");
 			meta.append(
 				createElement("span", "file-name", item.file.name),
-				createElement("span", "file-size", formatBytes(item.file.size)),
+				createElement(
+					"span",
+					"file-size",
+					listEl.id === "pdf-list" &&
+						item.info &&
+						item.info.kind !== (state.pdfMode === "images" ? "image" : "pdf")
+						? t("wrong_input")
+						: details(item),
+				),
 			);
 
 			const actions = createElement("div", "row-actions");
-			if (reorderable) {
+			if (reorderable && items.length > 1) {
 				const moves = [
 					["ic-up", -1, "move_up", index === 0],
 					["ic-down", 1, "move_down", index === items.length - 1],
@@ -495,7 +1008,16 @@
 					btn.ariaLabel = t(key);
 					btn.disabled = disabled;
 					btn.append(createSvgIcon(symbol, "icon icon-sm"));
-					btn.addEventListener("click", () => onMove(index, delta));
+					btn.addEventListener("click", () => {
+						onMove(index, delta);
+						const actions =
+							listEl.children[index + delta].querySelector(".row-actions");
+						const same = actions.children[delta < 0 ? 0 : 1];
+						(same.disabled
+							? actions.querySelector("button:enabled")
+							: same
+						).focus({ preventScroll: true });
+					});
 					actions.append(btn);
 				}
 			}
@@ -508,88 +1030,50 @@
 			removeBtn.addEventListener("click", () => onRemove(index));
 			actions.append(removeBtn);
 
+			row.classList.toggle("bad", Boolean(item.error));
 			row.append(meta, actions);
 			listEl.append(row);
 		});
 	}
 
-	function commonTargets(items) {
-		const map = state.formats.conversions || {};
-		if (!items.length || !Object.keys(map).length) {
-			return new Set(DEFAULT_TARGETS);
+	function resetExport() {
+		clearResult($("conv-result"));
+		$("conv-copy").checked = false;
+		$("conv-bitrate").value = "";
+		$("conv-codec").value = "auto";
+		$("conv-lossless").checked = false;
+		$("conv-rate").value = "";
+		$("conv-channels").value = "";
+		if (!state.convFiles.length) {
+			for (const field of ["conv-start", "conv-end"]) $(field).value = "";
+			state.convTarget = null;
+			$("conv-advanced").open = false;
+			$("conv-max-dim").value = "";
 		}
-		let common = null;
-		for (const item of items) {
-			if (!map[item.ext]) continue;
-			const allowed = new Set(map[item.ext]);
-			common =
-				common === null
-					? allowed
-					: new Set([...common].filter((fmt) => allowed.has(fmt)));
-		}
-		return common ?? new Set(DEFAULT_TARGETS);
+		updateConvert();
 	}
 
-	function updateConvert() {
-		const count = state.convFiles.length;
-		$("conv-list-wrap").hidden = count === 0;
-		$("conv-count").textContent = String(count);
-		renderList($("conv-list"), state.convFiles, false, null, (index) => {
-			revokePreview(state.convFiles[index]);
-			state.convFiles.splice(index, 1);
-			updateConvert();
-		});
-
-		const allowed = commonTargets(state.convFiles);
-		const formatBar = $("conv-formats");
-		const buttons = Array.from(formatBar.querySelectorAll("[data-format]"));
-		if (count > 0 && allowed.size > 0 && !allowed.has(state.convTarget)) {
-			const fallback = buttons
-				.map((btn) => btn.dataset.format)
-				.find((fmt) => allowed.has(fmt));
-			if (fallback) state.convTarget = fallback;
-		}
-		let activeIdx = -1;
-		buttons.forEach((btn, idx) => {
-			const enabled = count === 0 || allowed.has(btn.dataset.format);
-			btn.disabled = !enabled;
-			if (enabled && btn.dataset.format === state.convTarget) activeIdx = idx;
-		});
-		syncSegmentedButtons(formatBar, buttons, activeIdx);
-
-		const noMatch = count > 0 && allowed.size === 0;
-		$("conv-no-match").hidden = !noMatch;
-		const imgSet = new Set(state.formats.image_inputs || []);
-		const showImageOpts =
-			count > 0 &&
-			(state.convFiles.some((item) => imgSet.has(item.ext)) ||
-				QUALITY_FMTS.has(state.convTarget));
-		$("opt-quality").hidden = !(
-			showImageOpts && QUALITY_FMTS.has(state.convTarget)
-		);
-		$("opt-max-dim").hidden = !showImageOpts;
-		$("opt-archive").hidden = count < 2;
-		$("opt-direct").hidden = count > 1;
-		$("conv-advanced").hidden =
-			$("opt-quality").hidden &&
-			$("opt-max-dim").hidden &&
-			$("opt-direct").hidden;
-		$("conv-submit").disabled = count === 0 || noMatch;
-		$("conv-submit").textContent =
-			count >= 2 ? t("btn_convert_batch", { count }) : t("btn_convert");
+	function resetPdf() {
+		clearResult($("pdf-result"));
+		updatePdf();
 	}
 
 	function updatePdf() {
 		const mode = state.pdfMode;
-		const single = mode === "split" || mode === "compress";
+		const single = state.pdfFiles === pdfQueues.single;
 		$("pdf-input").multiple = !single;
 		$("pdf-input").accept =
 			mode === "images" ? "image/*" : ".pdf,application/pdf";
 		$("pdf-drop-hint").textContent = t(PDF_DROP_HINTS[mode]);
+		$("pdf-heading").textContent = t(PDF_SUBMIT_LABELS[mode]);
 		$("pdf-opt-name-wrap").hidden = single;
 		$("pdf-opt-max-dim").hidden = mode !== "images";
 		$("pdf-opt-split").hidden = mode !== "split";
+		$("pdf-opt-images").hidden = mode !== "images-out";
 		$("pdf-opt-compress").hidden = mode !== "compress";
+		$("pdf-image-quality-wrap").hidden = !["jpeg", "webp", "avif"].includes(
+			state.pdfImageFormat,
+		);
 		$("pdf-preset-desc").textContent = t(`preset_${state.pdfPreset}_desc`);
 		if (mode === "merge" && $("pdf-output-name").value === "images.pdf") {
 			$("pdf-output-name").value = "merged.pdf";
@@ -599,7 +1083,26 @@
 		}
 
 		const count = state.pdfFiles.length;
+		renderPreview("pdf-preview", state.pdfFiles);
+		$("pdf-dropzone").classList.toggle("has-files", !!count);
+		$("pdf-choose-label").textContent = formatsFailed
+			? t("formats_error")
+			: t(
+					single
+						? count
+							? "replace_file"
+							: "choose_pdf"
+						: count
+							? "add_files"
+							: "drop_title",
+				);
+		const invalid = state.pdfFiles.some(
+			(i) => !i.info || i.info.kind !== (mode === "images" ? "image" : "pdf"),
+		);
 		$("pdf-list-wrap").hidden = count === 0;
+		$("pdf-list-label").textContent = t(
+			$("pdf-modes").querySelector(".active span").dataset.i18n,
+		);
 		$("pdf-count").textContent = String(count);
 		renderList(
 			$("pdf-list"),
@@ -610,22 +1113,25 @@
 				if (target < 0 || target >= state.pdfFiles.length) return;
 				const [moved] = state.pdfFiles.splice(index, 1);
 				state.pdfFiles.splice(target, 0, moved);
-				updatePdf();
+				resetPdf();
 			},
 			(index) => {
 				revokePreview(state.pdfFiles[index]);
 				state.pdfFiles.splice(index, 1);
-				updatePdf();
+				resetPdf();
 			},
 		);
-		$("pdf-submit").textContent = t(PDF_SUBMIT_LABELS[mode]);
-		$("pdf-submit").disabled = mode === "merge" ? count < 2 : count < 1;
+		if ($("pdf-submit").ariaBusy !== "true")
+			$("pdf-submit").textContent = t(PDF_SUBMIT_LABELS[mode]);
+		$("pdf-submit").disabled =
+			invalid ||
+			$("pdf-submit").ariaBusy === "true" ||
+			count < (mode === "merge" ? 2 : 1);
 	}
 
-	function showResult(
-		box,
-		{ filename, sizeBytes, originalBytes, url, isBlob, ms },
-	) {
+	function showResult(box, payload, ms, inputCount) {
+		const { filename, size_bytes: sizeBytes, download_url: url } = payload;
+		const originalBytes = payload.extra?.original_size_bytes;
 		box.hidden = false;
 		box.className = "result ok";
 		box.textContent = "";
@@ -633,28 +1139,57 @@
 		const top = createElement("div", "result-top");
 		const info = createElement("div", "result-info");
 		const metrics = createElement("div", "result-metrics");
-		const sizeText = originalBytes
-			? `${formatBytes(originalBytes)} → ${formatBytes(sizeBytes)}`
-			: formatBytes(sizeBytes);
-		metrics.append(createElement("span", "", sizeText));
+		info.append(createElement("span", "result-name", filename));
+		const sizes = createElement("dl", "result-sizes");
+		if (originalBytes)
+			sizes.append(
+				createElement(
+					"dt",
+					"",
+					inputCount > 1
+						? t("input_total", { n: inputCount })
+						: t("input_size"),
+				),
+				createElement("dd", "", formatBytes(originalBytes)),
+			);
+		sizes.append(
+			createElement(
+				"dt",
+				"",
+				t(payload.extra?.input_count ? "output_pdf" : "output_size"),
+			),
+			createElement("dd", "", formatBytes(sizeBytes)),
+		);
 
 		if (originalBytes) {
-			const pct = Math.round((1 - sizeBytes / originalBytes) * 100);
+			const pct = Math.round((1 - sizeBytes / originalBytes) * 1000) / 10;
 			if (pct !== 0) {
-				const badgeClass = pct > 0 ? "delta-badge" : "delta-badge neutral";
-				const badgeText =
-					pct > 0
-						? t("result_saved", { percent: pct })
-						: t("result_larger", { percent: Math.abs(pct) });
-				metrics.append(createElement("span", badgeClass, badgeText));
+				const badgeText = t(pct > 0 ? "result_saved" : "result_larger", {
+					percent: Math.abs(pct).toLocaleString(state.locale),
+				});
+				metrics.append(createElement("span", "delta-badge", badgeText));
 			}
 		}
-		if (ms) metrics.append(createElement("span", "", t("result_time", { ms })));
+		const pages = payload.extra?.page_count;
+		if (pages) metrics.append(createElement("span", "", pageCount(pages)));
+		else if (ms)
+			metrics.append(createElement("span", "", t("result_time", { ms })));
 
-		info.append(createElement("span", "result-name", filename), metrics);
+		info.append(sizes, metrics);
+		let safeHref = "";
+		try {
+			const parsed = new URL(url, location.origin);
+			if (
+				parsed.origin === location.origin &&
+				(parsed.protocol === "http:" || parsed.protocol === "https:")
+			) {
+				safeHref = parsed.pathname + parsed.search + parsed.hash;
+			}
+		} catch {}
 		const link = createElement("a", "dl-pill");
-		link.href = url;
-		if (isBlob) link.download = filename;
+		if (safeHref) link.href = safeHref;
+		else link.setAttribute("aria-disabled", "true");
+
 		link.append(
 			createSvgIcon("ic-download", "icon icon-sm"),
 			createElement("span", "", t("btn_download")),
@@ -669,83 +1204,112 @@
 		box.textContent = message;
 	}
 
-	async function submitRequest(endpoint, data, btn, box, refresh) {
+	const pending = new Map();
+	function clearResult(box) {
+		pending.get(box)?.abort();
 		box.hidden = true;
+	}
+
+	async function submitRequest(endpoint, data, btn, box, refresh) {
+		clearResult(box);
+		const controller = new AbortController();
+		pending.set(box, controller);
 		btn.disabled = true;
+		btn.ariaBusy = "true";
 		btn.textContent = t("btn_converting");
 		try {
 			const response = await fetch(
 				`${endpoint}?lang=${encodeURIComponent(state.locale)}`,
-				{ method: "POST", body: data },
+				{ method: "POST", body: data, signal: controller.signal },
 			);
 			const ms = response.headers.get("x-process-time-ms");
 			if (!response.ok) {
-				const err = await response.json();
+				const err = await response.json().catch(() => null);
+				if (controller.signal.aborted) return;
 				showError(
 					box,
 					t("status_error", {
 						status: response.status,
-						detail: err.detail || JSON.stringify(err),
+						detail: Array.isArray(err?.detail)
+							? err.detail.map((e) => e.msg).join(". ")
+							: err?.detail ||
+								(err ? JSON.stringify(err) : response.statusText || ""),
 					}),
 				);
 				return;
 			}
-			const contentType = response.headers.get("content-type") || "";
-			if (!contentType.includes("application/json")) {
-				if (state.lastUrl) URL.revokeObjectURL(state.lastUrl);
-				const blob = await response.blob();
-				const url = URL.createObjectURL(blob);
-				state.lastUrl = url;
-				const match = (response.headers.get("content-disposition") || "").match(
-					/filename="([^"]+)"/,
+			const payload = await response.json().catch(() => null);
+			if (controller.signal.aborted) return;
+			if (!payload) {
+				showError(
+					box,
+					t("status_error", {
+						status: response.status,
+						detail: response.statusText || "",
+					}),
 				);
-				const origBytes =
-					Number(response.headers.get("x-original-size-bytes") || "0") ||
-					undefined;
-				showResult(box, {
-					filename: match ? match[1] : "converted",
-					sizeBytes: blob.size,
-					originalBytes: origBytes,
-					url,
-					isBlob: true,
-					ms,
-				});
 				return;
 			}
-			const payload = await response.json();
-			showResult(box, {
-				filename: payload.filename,
-				sizeBytes: payload.size_bytes,
-				originalBytes: payload.extra?.original_size_bytes,
-				url: payload.download_url,
-				isBlob: false,
-				ms,
-			});
+			saveRecent([
+				{
+					id: payload.file_id,
+					name: payload.filename,
+					size: payload.size_bytes,
+					expires: payload.expires_at,
+				},
+				...recent(),
+			]);
+			showResult(box, payload, ms, data.getAll("files").length);
+			box.append(
+				createElement(
+					"span",
+					"file-size",
+					t("export_note", { time: timeOf(payload.expires_at) }),
+				),
+			);
+			if (window.innerWidth <= 880) box.scrollIntoView({ block: "nearest" });
 		} catch (err) {
-			showError(box, t("network_error", { detail: String(err) }));
+			if (!controller.signal.aborted)
+				showError(box, t("network_error", { detail: String(err) }));
 		} finally {
-			refresh();
+			if (pending.get(box) === controller) {
+				pending.delete(box);
+				btn.ariaBusy = "false";
+				refresh();
+			}
 		}
 	}
 
-	function setMenuOpen(menuId, btnId, open) {
-		$(menuId).hidden = !open;
-		$(btnId).setAttribute("aria-expanded", String(open));
+	function setMenuOpen(menuId, btnId, open, restoreFocus = false) {
+		const menu = $(menuId);
+		const btn = $(btnId);
+		if (!open && restoreFocus && menu.contains(document.activeElement)) {
+			btn.focus({ preventScroll: true });
+		}
+		menu.hidden = !open;
+		btn.setAttribute("aria-expanded", String(open));
 	}
 
-	function closeMenus() {
-		setMenuOpen("lang-menu", "lang-btn", false);
-		setMenuOpen("theme-menu", "theme-toggle", false);
+	function closeMenus(restoreFocus = false) {
+		setMenuOpen("lang-menu", "lang-btn", false, restoreFocus);
+		setMenuOpen("theme-menu", "theme-toggle", false, restoreFocus);
 	}
 
 	function applyTheme(mode) {
 		state.themeMode = VALID_THEMES.has(mode) ? mode : "auto";
-		if (state.themeMode === "auto") {
+		const effectiveDark =
+			state.themeMode === "dark" ||
+			(state.themeMode === "auto" && systemDark.matches);
+		if (state.themeMode === "auto" && !(effectiveDark && state.pureBlack)) {
 			delete document.documentElement.dataset.theme;
-			localStorage.removeItem("fc_theme");
+			removeStore("fc_theme");
+		} else if (effectiveDark && state.pureBlack) {
+			document.documentElement.dataset.theme = "amoled";
+			if (state.themeMode === "auto") removeStore("fc_theme");
+			else writeStore("fc_theme", state.themeMode);
 		} else {
 			document.documentElement.dataset.theme = state.themeMode;
-			localStorage.setItem("fc_theme", state.themeMode);
+			writeStore("fc_theme", state.themeMode);
 		}
 		renderThemeMenu();
 	}
@@ -770,9 +1334,36 @@
 			item.append(label, createSvgIcon("ic-check", "menu-check"));
 			item.addEventListener("click", () => {
 				applyTheme(mode);
-				closeMenus();
+				closeMenus(true);
 			});
 			menu.append(item);
+		}
+		const effectiveDark =
+			state.themeMode === "dark" ||
+			(state.themeMode === "auto" && systemDark.matches);
+		if (effectiveDark) {
+			const item = createElement("button", "menu-item menu-toggle-item");
+			item.type = "button";
+			item.setAttribute("role", "menuitemcheckbox");
+			item.setAttribute("aria-checked", String(state.pureBlack));
+			const label = createElement("span", "menu-item-label");
+			label.append(
+				createSvgIcon("ic-contrast", "icon icon-sm"),
+				createElement("span", "", t("theme_pure_black")),
+			);
+			const track = createElement(
+				"span",
+				`menu-switch${state.pureBlack ? " active" : ""}`,
+			);
+			track.append(createElement("span", "menu-switch-thumb"));
+			item.append(label, track);
+			const togglePureBlack = () => {
+				state.pureBlack = !state.pureBlack;
+				writeStore("fc_pure_black", String(state.pureBlack));
+				applyTheme(state.themeMode);
+			};
+			item.addEventListener("click", togglePureBlack);
+			menu.append(createElement("div", "menu-divider"), item);
 		}
 	}
 
@@ -801,8 +1392,8 @@
 				state.localeMode === "auto",
 				() => {
 					state.localeMode = "auto";
-					localStorage.removeItem("fc_locale");
-					closeMenus();
+					removeStore("fc_locale");
+					closeMenus(true);
 					loadLocale("");
 				},
 			),
@@ -816,8 +1407,8 @@
 					state.localeMode === code,
 					() => {
 						state.localeMode = code;
-						localStorage.setItem("fc_locale", code);
-						closeMenus();
+						writeStore("fc_locale", code);
+						closeMenus(true);
 						loadLocale(code);
 					},
 				),
@@ -825,11 +1416,23 @@
 		}
 	}
 
+	let localeController = null;
 	async function loadLocale(requested) {
+		localeController?.abort();
+		const controller = new AbortController();
+		localeController = controller;
 		const query = requested ? `?lang=${encodeURIComponent(requested)}` : "";
-		const response = await fetch(`/api/v1/i18n${query}`);
-		if (!response.ok) return;
-		const data = await response.json();
+		let data;
+		try {
+			const response = await fetch(`/api/v1/i18n${query}`, {
+				signal: controller.signal,
+			});
+			if (!response.ok) return;
+			data = await response.json().catch(() => null);
+		} catch {
+			return;
+		}
+		if (controller.signal.aborted || !data) return;
 		state.locale = data.locale;
 		state.ui = data.ui || {};
 		document.documentElement.lang = state.locale;
@@ -843,6 +1446,25 @@
 				node.placeholder = state.ui[node.dataset.i18nPlaceholder];
 			}
 		}
+		$("history-btn").ariaLabel = $("history-btn").title = t("history");
+		$("close-history").ariaLabel = t("close");
+		$("shortcuts").ariaLabel = t("quick_title");
+		for (const btn of $("pdf-modes").querySelectorAll("button")) {
+			btn.ariaLabel = btn.title = btn.querySelector("span").textContent;
+		}
+		$("pdf-image-formats").ariaLabel = t("label_image_format");
+		$("pdf-presets").ariaLabel = t("label_preset");
+		$("short-formats").ariaLabel = t("quick_formats");
+		const apiLink = document.querySelector(".header-actions .glass-icon-link");
+		if (apiLink) apiLink.ariaLabel = apiLink.title = t("swagger_link");
+		for (const id of [
+			"conv-archive-pills",
+			"pdf-archive-pills",
+			"pdf-image-archive-pills",
+		]) {
+			$(id).ariaLabel = t("label_archive");
+		}
+		$("main-tabs").ariaLabel = `${t("tab_convert")} / ${t("tab_pdf")}`;
 		const langLabel = t("label_language");
 		$("lang-btn").title = langLabel;
 		$("lang-btn").ariaLabel = langLabel;
@@ -856,6 +1478,9 @@
 	}
 
 	applyTheme(state.themeMode);
+	systemDark.addEventListener("change", () => {
+		if (state.themeMode === "auto") applyTheme("auto");
+	});
 	$("theme-toggle").addEventListener("click", (event) => {
 		event.stopPropagation();
 		const open = $("theme-menu").hidden;
@@ -869,41 +1494,212 @@
 		setMenuOpen("lang-menu", "lang-btn", open);
 	});
 	document.addEventListener("click", (event) => {
-		if (!event.target.closest(".menu-wrap")) closeMenus();
+		if (
+			!event
+				.composedPath()
+				.some((node) => node.classList?.contains("menu-wrap"))
+		)
+			closeMenus();
 	});
 	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape") closeMenus();
+		if (event.key === "Escape") closeMenus(true);
 	});
 
+	const clearConvAccept = () => $("conv-input").removeAttribute("accept");
 	bindGlassSegmented($("main-tabs"), "tab", (tab) => {
+		fileAlert();
+		quickTarget = null;
+		clearConvAccept();
 		$("panel-convert").hidden = tab !== "convert";
 		$("panel-pdf").hidden = tab !== "pdf";
+		if (tab === "pdf") $("conv-preview").querySelector(".player")?.pause();
+		window.scrollTo(0, 0);
 	});
-	bindGlassSegmented($("conv-formats"), "format", (fmt) => {
-		state.convTarget = fmt;
-		updateConvert();
+	$("conv-formats").addEventListener("change", () => {
+		chooseFormat($("conv-formats").value);
 	});
+	$("conv-copy").addEventListener("change", updateConvert);
+	$("conv-channels").addEventListener("change", updateConvert);
 	bindGlassSegmented($("pdf-modes"), "mode", (mode) => {
+		fileAlert();
+		const next = pdfQueue(mode);
+		const previous = state.pdfFiles;
+		if (
+			!next.length &&
+			previous.length === 1 &&
+			previous !== pdfQueues.images &&
+			next !== pdfQueues.images
+		)
+			next.push(previous.pop());
 		state.pdfMode = mode;
-		state.pdfFiles.forEach(revokePreview);
-		state.pdfFiles = [];
-		$("pdf-result").hidden = true;
-		updatePdf();
+		resetPdf();
 	});
 	bindGlassSegmented($("pdf-presets"), "preset", (preset) => {
 		state.pdfPreset = preset;
-		$("pdf-preset-desc").textContent = t(`preset_${preset}_desc`);
+		resetPdf();
+	});
+	bindGlassSegmented($("pdf-image-formats"), "format", (format) => {
+		state.pdfImageFormat = format;
+		resetPdf();
 	});
 
-	bindDropzone($("conv-dropzone"), $("conv-input"), (files) => {
-		for (const file of files) state.convFiles.push(wrapFile(file));
-		updateConvert();
+	setDropzonesDisabled(true);
+	bindDropzone($("conv-dropzone"), $("conv-input"), (files) => addFiles(files));
+	bindDropzone($("pdf-dropzone"), $("pdf-input"), (files) =>
+		addFiles(files, true),
+	);
+	$("conv-input").addEventListener("change", clearConvAccept);
+	$("conv-input").addEventListener("cancel", () => {
+		quickTarget = null;
+		clearConvAccept();
 	});
+	$("conv-dropzone").addEventListener(
+		"click",
+		(event) => {
+			if (event.target !== $("conv-input")) {
+				quickTarget = null;
+				clearConvAccept();
+			}
+		},
+		true,
+	);
+	$("shortcuts").addEventListener("click", (event) => {
+		if (!formatsReady) return;
+		const type = event.target.closest("[data-quick]")?.dataset.quick;
+		if (!type) return;
+		if (type === "merge") {
+			$("tab-pdf").click();
+			document.querySelector('[data-mode="merge"]').click();
+			$("pdf-input").click();
+			return;
+		}
+		quickTarget = { image: "swap-image", audio: "extract", doc: "pdf" }[type];
+		const input = $("conv-input");
+		input.accept =
+			type === "image"
+				? "image/png,image/jpeg"
+				: type === "audio"
+					? "video/*,audio/*,.mkv,.opus,.wv,.mka"
+					: (state.formats.documents || []).map((x) => `.${x}`).join(",");
+		input.click();
+	});
+	$("assemble").addEventListener("click", () =>
+		moveToPdf(
+			state.convFiles[0].info.kind === "image"
+				? "images"
+				: state.convFiles.length > 1
+					? "merge"
+					: "images-out",
+		),
+	);
+	document.addEventListener("paste", (event) => {
+		if (
+			!formatsReady ||
+			$("history").open ||
+			!event.clipboardData?.files.length
+		)
+			return;
+		event.preventDefault();
+		addFiles([...event.clipboardData.files], $("panel-convert").hidden);
+	});
+	for (const evt of ["dragover", "drop"])
+		document.addEventListener(evt, (event) => {
+			if (!event.dataTransfer?.types.includes("Files")) return;
+			event.preventDefault();
+			if (
+				evt === "drop" &&
+				!event.target.closest(".dropzone") &&
+				!$("history").open
+			)
+				addFiles([...event.dataTransfer.files], $("panel-convert").hidden);
+		});
+	for (const key of ["conv", "pdf"]) {
+		const clear = () => clearResult($(`${key}-result`));
+		$(`${key}-submit`).closest("aside").addEventListener("input", clear);
+		$(`${key}-submit`)
+			.closest("aside")
+			.addEventListener("click", (event) => {
+				if (event.target.closest("[data-archive]")) clear();
+			});
+	}
+	$("conv-lossless").addEventListener("change", updateConvert);
+	const recentKey = "fc_recent";
+	saveRecent(recent());
+	function recent() {
+		try {
+			return JSON.parse(readStore(recentKey) || "[]").filter(
+				(x) =>
+					/^[a-f0-9]{32}$/.test(x.id) && Date.parse(x.expires) > Date.now(),
+			);
+		} catch {
+			return [];
+		}
+	}
+	function saveRecent(entries) {
+		writeStore(recentKey, JSON.stringify(entries.slice(0, 20)));
+	}
+	function timeOf(timestamp) {
+		return new Date(timestamp).toLocaleTimeString(state.locale, {
+			hour: "2-digit",
+			minute: "2-digit",
+		});
+	}
+	$("history-btn").addEventListener("click", () => {
+		closeMenus();
+		const list = $("recent-list");
+		list.replaceChildren();
+		const entries = recent();
+		saveRecent(entries);
+		$("recent-empty").hidden = entries.length > 0;
+		$("history").showModal();
+		for (const entry of entries) {
+			const row = createElement("li", "file-row");
+			const meta = createElement("div", "file-meta");
+			meta.append(
+				createElement("span", "file-name", entry.name),
+				createElement(
+					"span",
+					"file-size",
+					formatBytes(entry.size) +
+						" · " +
+						t("expires", { time: timeOf(entry.expires) }),
+				),
+			);
+			const link = createElement("a", "glass-icon-link");
+			link.href = `/api/v1/files/${entry.id}`;
+			link.ariaLabel = `${t("btn_download")} ${entry.name}`;
+			link.append(createSvgIcon("ic-download"));
+			row.append(meta, link);
+			list.append(row);
+			fetch(`${link.href}/meta`)
+				.then((response) => {
+					if ([404, 410].includes(response.status)) {
+						row.remove();
+						saveRecent(recent().filter((x) => x.id !== entry.id));
+						$("recent-empty").hidden = !!list.childElementCount;
+					}
+				})
+				.catch(() => {});
+		}
+	});
+	$("close-history").addEventListener("click", () => $("history").close());
+	$("history").addEventListener("click", (event) => {
+		const dialog = $("history");
+		if (event.target !== dialog) return;
+		const rect = dialog.getBoundingClientRect();
+		const outside =
+			event.clientX < rect.left ||
+			event.clientX > rect.right ||
+			event.clientY < rect.top ||
+			event.clientY > rect.bottom;
+		if (outside) dialog.close();
+	});
+
 	$("conv-clear").addEventListener("click", () => {
+		fileAlert();
 		state.convFiles.forEach(revokePreview);
 		state.convFiles = [];
-		$("conv-result").hidden = true;
-		updateConvert();
+		resetExport();
 	});
 	bindChipGroup($("conv-archive-pills"), "archive", (fmt) => {
 		state.convArchive = fmt;
@@ -911,7 +1707,16 @@
 	$("conv-quality").addEventListener("input", () => {
 		$("conv-quality-out").textContent = $("conv-quality").value;
 	});
+	function checkField(field) {
+		if (field.checkValidity()) return true;
+		const advanced = field.closest("#conv-advanced");
+		if (advanced) advanced.open = true;
+		field.reportValidity();
+		return false;
+	}
+
 	$("conv-submit").addEventListener("click", () => {
+		if (!$("opt-max-dim").hidden && !checkField($("conv-max-dim"))) return;
 		const isBatch = state.convFiles.length >= 2;
 		const data = new FormData();
 		if (isBatch) {
@@ -919,9 +1724,41 @@
 			data.append("archive_format", state.convArchive);
 		} else {
 			data.append("file", state.convFiles[0].file);
-			if ($("conv-direct").checked) data.append("direct", "true");
 		}
 		data.append("target_format", state.convTarget);
+		if (!$("opt-sound").hidden) {
+			if ($("conv-rate").value)
+				data.append("sample_rate", $("conv-rate").value);
+			if ($("conv-channels").value)
+				data.append("audio_channels", $("conv-channels").value);
+		}
+		if (!$("opt-trim").hidden) {
+			const start = $("conv-start"),
+				end = $("conv-end");
+			if (!checkField(start) || !checkField(end)) return;
+			const a = Number(start.value),
+				b = end.value ? Number(end.value) : null;
+			if (
+				(b !== null && b <= a) ||
+				state.convFiles.some(
+					(i) =>
+						i.info.duration && (a >= i.info.duration || b > i.info.duration),
+				)
+			) {
+				showError($("conv-result"), t("trim_error"));
+				return;
+			}
+			if (start.value) data.append("start_seconds", start.value);
+			if (end.value) data.append("end_seconds", end.value);
+		}
+		if (!$("opt-copy").hidden && $("conv-copy").checked)
+			data.append("stream_copy", "true");
+		if (!$("opt-lossless").hidden && $("conv-lossless").checked)
+			data.append("lossless", "true");
+		if (!$("opt-bitrate").hidden && $("conv-bitrate").value)
+			data.append("audio_bitrate", $("conv-bitrate").value);
+		if (!$("opt-codec").hidden)
+			data.append("video_codec", $("conv-codec").value);
 		if (!$("opt-quality").hidden) {
 			data.append("quality", $("conv-quality").value);
 		}
@@ -938,26 +1775,23 @@
 		);
 	});
 
-	bindDropzone($("pdf-dropzone"), $("pdf-input"), (files) => {
-		if (state.pdfMode === "split" || state.pdfMode === "compress") {
-			state.pdfFiles.forEach(revokePreview);
-			state.pdfFiles = [wrapFile(files[0])];
-		} else {
-			for (const file of files) state.pdfFiles.push(wrapFile(file));
-		}
-		updatePdf();
-	});
 	$("pdf-clear").addEventListener("click", () => {
+		fileAlert();
 		state.pdfFiles.forEach(revokePreview);
-		state.pdfFiles = [];
-		$("pdf-result").hidden = true;
-		updatePdf();
+		state.pdfFiles.length = 0;
+		resetPdf();
 	});
 	bindChipGroup($("pdf-archive-pills"), "archive", (fmt) => {
 		state.pdfArchive = fmt;
 	});
+	bindChipGroup($("pdf-image-archive-pills"), "archive", (fmt) => {
+		state.pdfImageArchive = fmt;
+	});
 	$("pdf-submit").addEventListener("click", () => {
 		const mode = state.pdfMode;
+		if (mode === "images" && !$("pdf-max-dim").reportValidity()) return;
+		if (mode === "images-out" && !$("pdf-image-max-dim").reportValidity())
+			return;
 		const data = new FormData();
 		let endpoint = "/api/v1/pdf/merge";
 		if (mode === "merge" || mode === "images") {
@@ -971,6 +1805,16 @@
 			);
 			const maxDim = $("pdf-max-dim").value.trim();
 			if (mode === "images" && maxDim) data.append("max_dimension", maxDim);
+		} else if (mode === "images-out") {
+			endpoint = "/api/v1/pdf/to-images";
+			data.append("file", state.pdfFiles[0].file);
+			data.append("target_format", state.pdfImageFormat);
+			const imagePages = $("pdf-image-pages").value.trim();
+			if (imagePages) data.append("pages", imagePages);
+			data.append("quality", $("pdf-image-quality").value);
+			const imageMaxDim = $("pdf-image-max-dim").value.trim();
+			if (imageMaxDim) data.append("max_dimension", imageMaxDim);
+			data.append("archive_format", state.pdfImageArchive);
 		} else if (mode === "split") {
 			endpoint = "/api/v1/pdf/split";
 			data.append("file", state.pdfFiles[0].file);
@@ -985,35 +1829,53 @@
 		submitRequest(endpoint, data, $("pdf-submit"), $("pdf-result"), updatePdf);
 	});
 
-	initLiquidRefractionMap();
 	bindLiquidButtons();
+	bindPhysicalMenuSwitches();
 
-	renderArchiveChips(
-		$("conv-archive-pills"),
-		DEFAULT_ARCHIVES,
-		state.convArchive,
-	);
-	renderArchiveChips(
-		$("pdf-archive-pills"),
-		DEFAULT_ARCHIVES,
-		state.pdfArchive,
-	);
+	$("pdf-image-quality").addEventListener("input", () => {
+		$("pdf-image-quality-out").textContent = $("pdf-image-quality").value;
+	});
 
 	fetch("/api/v1/formats")
 		.then((response) => (response.ok ? response.json() : null))
 		.then((data) => {
-			if (data) {
-				state.formats = data;
-				const archives = data.archive_formats || DEFAULT_ARCHIVES;
-				renderArchiveChips(
-					$("conv-archive-pills"),
-					archives,
-					state.convArchive,
-				);
-				renderArchiveChips($("pdf-archive-pills"), archives, state.pdfArchive);
-			}
+			if (!data) throw new Error();
+			state.formats = data;
+			formatsReady = true;
+			formatsFailed = false;
+			setDropzonesDisabled(false);
+			$("tech-images").textContent =
+				data.image_inputs.map(formatName).join(", ") +
+				" → " +
+				[...data.image_outputs, "pdf"].map(formatName).join(", ");
+			updatePdf();
+			$("tech-documents").textContent = data.documents
+				.map(formatName)
+				.join(", ");
+			$("tech-audio").textContent =
+				data.audio_inputs.map(formatName).join(", ") +
+				" → " +
+				data.audio_outputs.map(formatName).join(", ");
+			$("tech-video").textContent =
+				data.video_inputs.map(formatName).join(", ") +
+				" → " +
+				data.video_outputs.map(formatName).join(", ");
+			const archives = data.archive_formats;
+			renderArchiveChips($("conv-archive-pills"), archives, state.convArchive);
+			renderArchiveChips($("pdf-archive-pills"), archives, state.pdfArchive);
+			renderArchiveChips(
+				$("pdf-image-archive-pills"),
+				archives,
+				state.pdfImageArchive,
+			);
 			updateConvert();
 		})
-		.catch(() => {});
-	loadLocale(localStorage.getItem("fc_locale") || "");
+		.catch(() => {
+			formatsReady = false;
+			formatsFailed = true;
+			setDropzonesDisabled(true);
+			$("choose-label").textContent = t("formats_error");
+			$("pdf-choose-label").textContent = t("formats_error");
+		});
+	loadLocale(state.localeMode === "auto" ? "" : state.localeMode);
 })();

@@ -4,17 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>File Converter</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true" focusable="false">
-    <defs>
-      <filter id="lg-refract" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feImage id="lg-disp-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
-        <feDisplacementMap in="SourceGraphic" in2="map" scale="22" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
-    </defs>
     <symbol id="ic-globe" viewBox="0 0 24 24">
       <path fill="currentColor" d="M8.125 21.213q-1.825-.788-3.187-2.15t-2.15-3.188T2 11.988t.788-3.875t2.15-3.175t3.187-2.15T12.013 2t3.875.788t3.175 2.15t2.15 3.175t.787 3.875t-.787 3.887t-2.15 3.188t-3.175 2.15t-3.875.787t-3.888-.787M12 19.95q.65-.9 1.125-1.875T13.9 16h-3.8q.3 1.1.775 2.075T12 19.95m-2.6-.4q-.45-.825-.787-1.713T8.05 16H5.1q.725 1.25 1.813 2.175T9.4 19.55m5.2 0q1.4-.45 2.488-1.375T18.9 16h-2.95q-.225.95-.562 1.838T14.6 19.55M4.25 14h3.4q-.075-.5-.112-.987T7.5 12t.038-1.012T7.65 10h-3.4q-.125.5-.187.988T4 12t.063 1.013t.187.987m5.4 0h4.7q.075-.5.113-.987T14.5 12t-.038-1.012T14.35 10h-4.7q-.075.5-.112.988T9.5 12t.038 1.013t.112.987m6.7 0h3.4q.125-.5.188-.987T20 12t-.062-1.012T19.75 10h-3.4q.075.5.113.988T16.5 12t-.038 1.013t-.112.987m-.4-6h2.95q-.725-1.25-1.812-2.175T14.6 4.45q.45.825.788 1.713T15.95 8M10.1 8h3.8q-.3-1.1-.775-2.075T12 4.05q-.65.9-1.125 1.875T10.1 8m-5 0h2.95q.225-.95.563-1.838T9.4 4.45Q8 4.9 6.912 5.825T5.1 8"/>
     </symbol>
@@ -27,9 +22,6 @@
     <symbol id="ic-upload" viewBox="0 0 24 24">
       <path fill="currentColor" d="M11 14.825V18q0 .425.288.713T12 19t.713-.288T13 18v-3.175l.9.9q.15.15.338.225t.375.063t.362-.088t.325-.225q.275-.3.288-.7t-.288-.7l-2.6-2.6q-.15-.15-.325-.212T12 11.425t-.375.063t-.325.212l-2.6 2.6q-.3.3-.287.7t.312.7q.3.275.7.288t.7-.288zM6 22q-.825 0-1.412-.587T4 20V4q0-.825.588-1.412T6 2h7.175q.4 0 .763.15t.637.425l4.85 4.85q.275.275.425.638t.15.762V20q0 .825-.587 1.413T18 22zm7-14V4H6v16h12V9h-4q-.425 0-.712-.288T13 8"/>
     </symbol>
-    <symbol id="ic-pdf" viewBox="0 0 24 24">
-      <path fill="currentColor" d="M10 10.5h1q.425 0 .713-.288T12 9.5v-1q0-.425-.288-.712T11 7.5H9.5q-.2 0-.35.15T9 8v4q0 .2.15.35t.35.15t.35-.15T10 12zm0-1v-1h1v1zm5 3q.425 0 .713-.288T16 11.5v-3q0-.425-.288-.712T15 7.5h-1.5q-.2 0-.35.15T13 8v4q0 .2.15.35t.35.15zm-1-1v-3h1v3zm4-1h.5q.2 0 .35-.15T19 10t-.15-.35t-.35-.15H18v-1h.5q.2 0 .35-.15T19 8t-.15-.35t-.35-.15h-1q-.2 0-.35.15T17 8v4q0 .2.15.35t.35.15t.35-.15T18 12zM8 18q-.825 0-1.412-.587T6 16V4q0-.825.588-1.412T8 2h12q.825 0 1.413.588T22 4v12q0 .825-.587 1.413T20 18zm0-2h12V4H8zm-4 6q-.825 0-1.412-.587T2 20V7q0-.425.288-.712T3 6t.713.288T4 7v13h13q.425 0 .713.288T18 21t-.288.713T17 22z"/>
-    </symbol>
     <symbol id="ic-swap" viewBox="0 0 24 24">
       <path fill="currentColor" d="M5.825 16L7.7 17.875q.275.275.275.688t-.275.712q-.3.3-.712.3t-.713-.3L2.7 15.7q-.15-.15-.213-.325T2.426 15t.063-.375t.212-.325l3.6-3.6q.3-.3.7-.287t.7.312q.275.3.288.7t-.288.7L5.825 14H12q.425 0 .713.288T13 15t-.288.713T12 16zm12.35-6H12q-.425 0-.712-.288T11 9t.288-.712T12 8h6.175L16.3 6.125q-.275-.275-.275-.687t.275-.713q.3-.3.713-.3t.712.3L21.3 8.3q.15.15.212.325t.063.375t-.063.375t-.212.325l-3.6 3.6q-.3.3-.7.288t-.7-.313q-.275-.3-.288-.7t.288-.7z"/>
     </symbol>
@@ -41,6 +33,9 @@
     </symbol>
     <symbol id="ic-close" viewBox="0 0 24 24">
       <path fill="currentColor" d="m12 13.4l-4.9 4.9q-.275.275-.7.275t-.7-.275t-.275-.7t.275-.7l4.9-4.9l-4.9-4.9q-.275-.275-.275-.7t.275-.7t.7-.275t.7.275l4.9 4.9l4.9-4.9q.275-.275.7-.275t.7.275t.275.7t-.275.7L13.4 12l4.9 4.9q.275.275.275.7t-.275.7t-.7.275t-.7-.275z"/>
+    </symbol>
+    <symbol id="ic-grip" viewBox="0 0 24 24">
+      <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
     </symbol>
     <symbol id="ic-up" viewBox="0 0 24 24">
       <path fill="currentColor" d="m11 7.825l-4.9 4.9q-.3.3-.7.288t-.7-.313q-.275-.3-.288-.7t.288-.7l6.6-6.6q.15-.15.325-.212T12 4.425t.375.063t.325.212l6.6 6.6q.275.275.275.688t-.275.712q-.3.3-.712.3t-.713-.3L13 7.825V19q0 .425-.288.713T12 20t-.712-.288T11 19z"/>
@@ -75,20 +70,21 @@
       </div>
 
       <div class="header-center">
-        <div class="lg lg--backdrop glass-segmented main-tabs" id="main-tabs" role="tablist" aria-label="Tools" data-active="0">
-          <span class="seg-thumb lg--backdrop" aria-hidden="true"></span>
-          <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-tab="convert" data-i18n="tab_convert">Convert</button>
-          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tab="pdf" data-i18n="tab_pdf">PDF Tools</button>
+        <div class="lg glass-segmented main-tabs" id="main-tabs" role="tablist" aria-label="Tools" data-active="0">
+          <span class="seg-thumb" aria-hidden="true"></span>
+          <button type="button" class="seg-btn active" role="tab" id="tab-convert" aria-controls="panel-convert" aria-selected="true" tabindex="0" data-tab="convert" data-i18n="tab_convert">Convert</button>
+          <button type="button" class="seg-btn" role="tab" id="tab-pdf" aria-controls="panel-pdf" aria-selected="false" tabindex="-1" data-tab="pdf" data-i18n="tab_pdf">PDF Tools</button>
         </div>
       </div>
 
       <div class="header-actions">
-        <div class="lg lg--backdrop glass-pill-bar">
+        <div class="lg glass-pill-bar">
           <a class="glass-icon-link" href="/docs" aria-label="API" title="API">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#ic-api"></use></svg>
             <span class="api-label" data-i18n="swagger_link">API</span>
           </a>
 
+          <button class="glass-icon-btn" type="button" id="history-btn" aria-haspopup="dialog" aria-controls="history" aria-label="Recent exports"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l4 2"/></svg></button>
           <div class="menu-wrap" id="theme-menu-wrap">
             <button
               type="button"
@@ -105,7 +101,7 @@
               <svg class="icon icon-sm icon-moon" aria-hidden="true"><use href="#ic-moon"></use></svg>
               <svg class="icon icon-sm icon-amoled" aria-hidden="true"><use href="#ic-contrast"></use></svg>
             </button>
-            <div class="lg lg-strong lg--backdrop glass-menu" id="theme-menu" role="menu" hidden></div>
+            <div class="lg lg-strong glass-menu" id="theme-menu" role="menu" hidden></div>
           </div>
 
           <div class="menu-wrap" id="lang-menu-wrap">
@@ -121,25 +117,43 @@
             >
               <svg class="icon icon-sm" aria-hidden="true"><use href="#ic-globe"></use></svg>
             </button>
-            <div class="lg lg-strong lg--backdrop glass-menu" id="lang-menu" role="menu" hidden></div>
+            <div class="lg lg-strong glass-menu" id="lang-menu" role="menu" hidden></div>
           </div>
         </div>
       </div>
     </div>
   </header>
 
+  <dialog id="history" aria-labelledby="history-title">
+    <div class="list-head"><h2 class="card-title" id="history-title" data-i18n="history">Recent exports</h2>
+      <button type="button" class="glass-icon-btn" id="close-history" aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#ic-close"/></svg></button>
+    </div>
+    <ul class="file-list" id="recent-list"></ul>
+    <p class="drop-hint" id="recent-empty" data-i18n="history_empty"></p>
+  </dialog>
   <main class="workspace">
-    <section class="panel" id="panel-convert" role="tabpanel">
+    <p id="file-alert" class="hint-error" role="alert" hidden></p>
+    <section class="panel" id="panel-convert" role="tabpanel" aria-labelledby="tab-convert">
       <div class="apple-card card-main">
         <div class="dropzone" id="conv-dropzone" tabindex="0" role="button" aria-labelledby="conv-drop-title">
           <input type="file" id="conv-input" multiple hidden>
-          <span class="drop-badge" aria-hidden="true">
-            <svg class="icon icon-lg"><use href="#ic-upload"></use></svg>
+          <img class="file-stack" alt="" src="/static/folder.svg" draggable="false">
+          <h2 class="drop-heading" data-i18n="drop_heading">Drop your files here</h2>
+          <span class="drop-formats" data-i18n="drop_formats">Documents, images, audio and video</span>
+          <span class="drop-title" id="conv-drop-title">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#ic-upload"></use></svg>
+            <span id="choose-label" data-i18n="drop_title">Choose files</span>
           </span>
-          <span class="drop-title" id="conv-drop-title" data-i18n="drop_title">Drop files here or click to browse</span>
-          <span class="drop-hint" data-i18n="drop_hint">Documents, photos, and images</span>
+          <span class="drop-hint" data-i18n="drop_hint">or paste from the clipboard</span>
         </div>
 
+        <div class="shortcuts" id="shortcuts">
+          <button type="button" data-quick="doc"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v13q0 2-2 2H6q-2 0-2-2V4q0-2 2-2z M13 2v6h6 M8 12h7 M8 16h5"/></svg><span data-i18n="quick_doc">Doc</span></button>
+          <button type="button" data-quick="image"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2z M3 16l5-5 5 5 3-3 5 5 M15 8.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0"/></svg><span data-i18n="quick_image">PNG ↔ JPEG</span></button>
+          <button type="button" data-quick="audio"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v4m4-8v12m4-16v20m4-14v8m4-11v14m4-9v4"/></svg><span data-i18n="quick_audio">Audio</span></button>
+          <button type="button" data-quick="merge"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h10q2 0 2 2v11H9z M5 8H3v13h12v-1 M12 9.5h6m-3-3v6"/></svg><span data-i18n="quick_merge">Merge</span></button>
+        </div>
+        <div class="preview" id="conv-preview" hidden></div>
         <div class="file-list-wrap" id="conv-list-wrap" hidden>
           <div class="list-head">
             <div class="list-title-row">
@@ -152,19 +166,14 @@
         </div>
       </div>
 
-      <aside class="apple-card card-side">
+      <aside class="apple-card card-side" id="conv-settings" hidden>
         <h2 class="card-title" data-i18n="label_options">Export settings</h2>
 
         <div class="control-block">
-          <span class="section-label" data-i18n="label_output_format">Output format</span>
-          <div class="glass-segmented format-seg" id="conv-formats" role="group" aria-label="Output format" data-active="0">
-            <span class="seg-thumb lg--backdrop" aria-hidden="true"></span>
-            <button type="button" class="seg-btn active" data-format="pdf" aria-pressed="true">PDF</button>
-            <button type="button" class="seg-btn" data-format="webp" aria-pressed="false">WebP</button>
-            <button type="button" class="seg-btn" data-format="jpeg" aria-pressed="false">JPEG</button>
-            <button type="button" class="seg-btn" data-format="png" aria-pressed="false">PNG</button>
-            <button type="button" class="seg-btn" data-format="avif" aria-pressed="false">AVIF</button>
-          </div>
+          <label class="field-label" for="conv-formats" data-i18n="label_output_format">Output format</label>
+          <select class="glass-field" id="conv-formats"></select>
+          <div id="short-formats" class="chip-grid"></div>
+          <p class="drop-hint" id="export-hint" hidden></p>
           <p class="hint-error" id="conv-no-match" data-i18n="no_compatible" hidden>Selected files do not share a common output format.</p>
         </div>
 
@@ -176,12 +185,58 @@
           <div class="chip-grid" id="conv-archive-pills" role="group" aria-label="Batch archive"></div>
         </div>
 
+        <button type="button" id="assemble" class="text-action" data-i18n="pdf_move" hidden></button>
+        <label class="check-field" id="opt-copy" hidden>
+          <input type="checkbox" id="conv-copy">
+          <span data-i18n="stream_copy">Copy streams without re-encoding</span>
+        </label>
         <details class="apple-expander" id="conv-advanced">
           <summary class="expander-summary">
             <span data-i18n="label_advanced">Advanced</span>
             <svg class="icon icon-sm chevron" aria-hidden="true"><use href="#ic-chevron"></use></svg>
           </summary>
           <div class="expander-body">
+            <label class="check-field" id="opt-lossless" hidden>
+              <input type="checkbox" id="conv-lossless">
+              <span data-i18n="lossless">Keep full image quality in PDF</span>
+            </label>
+            <div class="option" id="opt-codec" hidden>
+              <label class="field-label" for="conv-codec" data-i18n="video_codec">Video codec</label>
+              <select class="glass-field" id="conv-codec"></select>
+            </div>
+            <div class="option" id="opt-bitrate" hidden>
+              <label class="field-label" for="conv-bitrate" data-i18n="audio_bitrate">Bitrate, kbit/s</label>
+              <select class="glass-field" id="conv-bitrate">
+                <option value="" data-i18n="codec_auto">Automatic</option>
+                <option>64</option>
+                <option>96</option>
+                <option>128</option>
+                <option>160</option>
+                <option>192</option>
+                <option>256</option>
+                <option>320</option>
+              </select>
+            </div>
+            <div id="opt-sound" class="field-pair" hidden>
+              <label class="field-label"><span data-i18n="channels">Channels</span>
+                <select id="conv-channels" class="glass-field">
+                  <option value="" data-i18n="codec_auto">Auto</option>
+                  <option value="1" data-i18n="mono">Mono</option>
+                  <option value="2" data-i18n="stereo">Stereo</option>
+                </select>
+              </label>
+              <label class="field-label"><span data-i18n="sample_rate">Sample rate, Hz</span>
+                <select id="conv-rate" class="glass-field"></select>
+              </label>
+            </div>
+            <div id="opt-trim" class="field-pair" hidden>
+              <label class="field-label"><span data-i18n="trim_start">Start, s</span>
+                <input class="glass-field" type="number" step="any" min="0" placeholder="0" id="conv-start">
+              </label>
+              <label class="field-label"><span data-i18n="trim_end">End, s</span>
+                <input class="glass-field" type="number" step="any" min="0" data-i18n-placeholder="end_auto" id="conv-end">
+              </label>
+            </div>
             <div class="option" id="opt-quality" hidden>
               <label class="field-label" for="conv-quality">
                 <span data-i18n="label_quality">Quality</span>
@@ -195,15 +250,6 @@
               <input type="number" class="glass-field" id="conv-max-dim" min="64" max="16384" data-i18n-placeholder="placeholder_max_dim" placeholder="Original">
             </div>
 
-            <label class="switch-row" id="opt-direct">
-              <span class="switch-label" data-i18n="label_direct">Download immediately (skip server storage)</span>
-              <span class="ios-switch">
-                <input type="checkbox" id="conv-direct">
-                <span class="ios-switch-track" aria-hidden="true">
-                  <span class="ios-switch-thumb"></span>
-                </span>
-              </span>
-            </label>
           </div>
         </details>
 
@@ -212,29 +258,49 @@
       </aside>
     </section>
 
-    <section class="panel" id="panel-pdf" role="tabpanel" hidden>
+    <section class="panel" id="panel-pdf" role="tabpanel" aria-labelledby="tab-pdf" hidden>
       <div class="apple-card card-main">
-        <div class="glass-segmented pdf-seg" id="pdf-modes" role="group" aria-label="PDF tool" data-active="0">
-          <span class="seg-thumb lg--backdrop" aria-hidden="true"></span>
-          <button type="button" class="seg-btn active" data-mode="merge" aria-pressed="true" data-i18n="pdf_mode_merge">Merge</button>
-          <button type="button" class="seg-btn" data-mode="images" aria-pressed="false" data-i18n="pdf_mode_images">Images → PDF</button>
-          <button type="button" class="seg-btn" data-mode="split" aria-pressed="false" data-i18n="pdf_mode_split">Split</button>
-          <button type="button" class="seg-btn" data-mode="compress" aria-pressed="false" data-i18n="pdf_mode_compress">Compress</button>
+        <div class="lg glass-segmented pdf-seg" id="pdf-modes" role="group" aria-labelledby="tab-pdf" data-active="0">
+          <span class="seg-thumb" aria-hidden="true"></span>
+          <button type="button" class="seg-btn active" data-mode="merge" aria-pressed="true">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h10q2 0 2 2v11H9z M5 8H3v13h12v-1 M12 9.5h6m-3-3v6"/></svg>
+            <span data-i18n="pdf_mode_merge">Merge</span>
+          </button>
+          <button type="button" class="seg-btn" data-mode="images" aria-pressed="false">
+            <span data-i18n="pdf_mode_images">Images → PDF</span>
+            <span class="compact-mode" data-i18n="into_pdf" aria-hidden="true">To PDF</span>
+          </button>
+          <button type="button" class="seg-btn" data-mode="images-out" aria-pressed="false">
+            <span data-i18n="pdf_mode_images_out">PDF → Images</span>
+            <span class="compact-mode" data-i18n="out_of_pdf" aria-hidden="true">From PDF</span>
+          </button>
+          <button type="button" class="seg-btn" data-mode="split" aria-pressed="false">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9.5 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4.5M14.5 4H19a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4.5M12 2v3m0 5v4m0 5v3"/></svg>
+            <span data-i18n="pdf_mode_split">Split</span>
+          </button>
+          <button type="button" class="seg-btn" data-mode="compress" aria-pressed="false">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3l6 6M4 9h5V4m12 17-6-6m0 5v-5h5M4 15h5v5m0-5-6 6m12-17v5h5m-5 0 6-6"/></svg>
+            <span data-i18n="pdf_mode_compress">Compress</span>
+          </button>
         </div>
 
-        <div class="dropzone" id="pdf-dropzone" tabindex="0" role="button" aria-labelledby="pdf-drop-title">
+        <div class="dropzone" id="pdf-dropzone" tabindex="0" role="button" aria-labelledby="pdf-drop-title" aria-describedby="pdf-drop-hint">
           <input type="file" id="pdf-input" multiple hidden>
-          <span class="drop-badge" aria-hidden="true">
-            <svg class="icon icon-lg"><use href="#ic-pdf"></use></svg>
+          <img class="file-stack" alt="" src="/static/folder.svg" draggable="false">
+          <h2 class="drop-heading" id="pdf-heading" data-i18n="btn_merge">Merge PDFs</h2>
+          <span class="drop-formats" id="pdf-drop-hint" data-i18n="drop_pdf_hint">Drop two or more PDF files here</span>
+          <span class="drop-title" id="pdf-drop-title">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#ic-upload"></use></svg>
+            <span id="pdf-choose-label" data-i18n="drop_title">Choose files</span>
           </span>
-          <span class="drop-title" id="pdf-drop-title" data-i18n="drop_title">Drop files here or click to browse</span>
-          <span class="drop-hint" id="pdf-drop-hint" data-i18n="drop_pdf_hint">Drop PDF files to merge</span>
+          <span class="drop-hint" data-i18n="drop_hint">or paste from the clipboard</span>
         </div>
 
+        <div class="preview" id="pdf-preview" hidden></div>
         <div class="file-list-wrap" id="pdf-list-wrap" hidden>
           <div class="list-head">
             <div class="list-title-row">
-              <span class="section-label" data-i18n="label_queue">Files</span>
+              <span class="section-label" id="pdf-list-label" data-i18n="label_queue">Files</span>
               <span class="count-badge" id="pdf-count">0</span>
             </div>
             <button type="button" class="text-action" id="pdf-clear" data-i18n="label_clear">Clear</button>
@@ -271,10 +337,45 @@
           </div>
         </div>
 
+        <div class="options-stack" id="pdf-opt-images" hidden>
+          <div class="control-block">
+            <span class="section-label" data-i18n="label_image_format">Image format</span>
+            <div class="lg glass-segmented image-format-seg" id="pdf-image-formats" role="group" aria-label="Image format" data-active="0">
+              <span class="seg-thumb" aria-hidden="true"></span>
+              <button type="button" class="seg-btn active" data-format="png" aria-pressed="true">PNG</button>
+              <button type="button" class="seg-btn" data-format="jpeg" aria-pressed="false">JPEG</button>
+              <button type="button" class="seg-btn" data-format="webp" aria-pressed="false">WebP</button>
+              <button type="button" class="seg-btn" data-format="avif" aria-pressed="false">AVIF</button>
+            </div>
+          </div>
+          <div class="option">
+            <label class="field-label" for="pdf-image-pages" data-i18n="label_pages">Page ranges (optional)</label>
+            <input type="text" class="glass-field" id="pdf-image-pages" data-i18n-placeholder="placeholder_pages" placeholder="e.g. 1,3-5 (empty = all)">
+          </div>
+          <div class="option" id="pdf-image-quality-wrap">
+            <label class="field-label" for="pdf-image-quality">
+              <span data-i18n="label_quality">Quality</span>
+              <output class="value-badge" id="pdf-image-quality-out" for="pdf-image-quality">85</output>
+            </label>
+            <input type="range" class="glass-slider" id="pdf-image-quality" min="1" max="100" value="85">
+          </div>
+          <div class="option">
+            <label class="field-label" for="pdf-image-max-dim" data-i18n="label_max_dim">Max side (px)</label>
+            <input type="number" class="glass-field" id="pdf-image-max-dim" min="64" max="16384" data-i18n-placeholder="placeholder_max_dim" placeholder="Original">
+          </div>
+          <div class="control-block">
+            <div class="label-with-icon">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#ic-archive"></use></svg>
+              <span class="section-label" data-i18n="label_archive">Batch archive</span>
+            </div>
+            <div class="chip-grid" id="pdf-image-archive-pills" role="group" aria-label="Archive format"></div>
+          </div>
+        </div>
+
         <div class="control-block" id="pdf-opt-compress" hidden>
           <span class="section-label" data-i18n="label_preset">Compression preset</span>
-          <div class="glass-segmented preset-seg" id="pdf-presets" role="group" aria-label="Compression preset" data-active="1">
-            <span class="seg-thumb lg--backdrop" aria-hidden="true"></span>
+          <div class="lg glass-segmented preset-seg" id="pdf-presets" role="group" aria-label="Compression preset" data-active="1">
+            <span class="seg-thumb" aria-hidden="true"></span>
             <button type="button" class="seg-btn" data-preset="screen" aria-pressed="false" data-i18n="preset_screen">Screen</button>
             <button type="button" class="seg-btn active" data-preset="ebook" aria-pressed="true" data-i18n="preset_ebook">Ebook</button>
             <button type="button" class="seg-btn" data-preset="printer" aria-pressed="false" data-i18n="preset_printer">Printer</button>
@@ -296,13 +397,19 @@
         <div class="tech-body">
           <dl class="tech-list">
             <dt data-i18n="tech_docs">Documents → PDF</dt>
-            <dd>DOCX, DOC, ODT, RTF, XLSX, XLS, ODS, PPTX, PPT, ODP</dd>
+            <dd id="tech-documents"></dd>
+            <dt data-i18n="tech_audio">Audio</dt>
+            <dd id="tech-audio"></dd>
+            <dt data-i18n="tech_video">Video</dt>
+            <dd id="tech-video"></dd>
             <dt data-i18n="tech_images">Images</dt>
-            <dd>PNG, JPEG, WebP, AVIF, HEIC, BMP, TIFF, GIF, ICO → PNG, JPEG, WebP, AVIF, PDF</dd>
+            <dd id="tech-images"></dd>
+            <dt data-i18n="tech_pdf">PDF tools</dt>
+            <dd data-i18n="tech_pdf_actions">Merge, split, compress and export pages as images</dd>
             <dt data-i18n="tech_archives">Archives</dt>
             <dd>zip, 7z, tar.zst, tar.xz, tar.lz4, tar.gz, tar.bz2, tar</dd>
             <dt data-i18n="tech_engines">Engines</dt>
-            <dd>LibreOffice, Pillow, pillow-heif, pypdf, Ghostscript, tar, 7z</dd>
+            <dd>LibreOffice, Pandoc, FFmpeg, Pillow, pillow-heif, pypdf, Ghostscript, tar, 7z</dd>
           </dl>
           <div class="tech-footer-row">
             <span data-i18n="tech_ttl">Files are deleted automatically after retention expires.</span>

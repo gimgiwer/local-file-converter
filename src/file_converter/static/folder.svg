@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="184" viewBox="0 0 300 184" fill="none">
+ <defs>
+  <linearGradient id="rear" x2="0.2" y2="1"><stop stop-color="#969699"/><stop offset="1" stop-color="#333335"/></linearGradient>
+  <linearGradient id="sheet" x2="0.18" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#dedee1"/></linearGradient>
+  <linearGradient id="front" x1="0.1" y1="0" x2="0.45" y2="1"><stop stop-color="#f8f8fa"/><stop offset="0.42" stop-color="#e0e0e3"/><stop offset="1" stop-color="#b6b6ba"/></linearGradient>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#a8a8ad"/><stop offset="1" stop-color="#e8e8ec"/></linearGradient>
+  <filter id="shade" x="-60%" y="-50%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="elevation" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".21"/></filter>
+  <pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0h3" stroke="white" opacity=".34"/></pattern>
+ </defs>
+ <ellipse cx="151" cy="162" rx="83" ry="6" fill="#141417" opacity=".25" filter="url(#shade)"/>
+ <path d="M68 145 59 59q-1-12 11-12h48q6 0 12 6l7 7h93q12 0 11 12l-9 73Z" fill="url(#rear)"/>
+ <g filter="url(#elevation)">
+  <g transform="rotate(-20 125 116)">
+   <rect x="78" y="24" width="78" height="103" rx="9" fill="url(#sheet)" stroke="#d4d4d6"/>
+   <rect x="85" y="31" width="64" height="68" rx="5" fill="url(#sky)"/>
+   <circle cx="102" cy="46" r="7" fill="#fafafa"/>
+   <path d="m85 69 14-9 9 6 22-18 19 14v34H85" fill="#858588"/>
+   <path d="m85 72 14-5 8 4 14-9 28 17v18H85" fill="#39393b"/>
+  </g>
+  <g transform="rotate(19 175 109)">
+   <rect x="156" y="22" width="78" height="98" rx="10" fill="#2c2c2f" stroke="#525255"/>
+   <path d="M184 47v14m6-20v26m6-15v5m6-20v35m6-27v17m6-13v10m6-16v22m6-13v5" stroke="white" stroke-width="2.7" stroke-linecap="round"/>
+  </g>
+  <g transform="rotate(-3 150 100)">
+   <path d="M123 9h48l19 19v90h-77V19q0-10 10-10Z" fill="url(#sheet)" stroke="#d2d2d5"/>
+   <path d="M171 9v13q0 6 6 6h13" fill="#ececef" stroke="#d2d2d5"/>
+   <path d="M128 32h22" stroke="#454548" stroke-width="5" stroke-linecap="round"/>
+   <path d="M128 44h46m-46 9h46m-46 9h28" stroke="#9d9da2" stroke-width="3.3" stroke-linecap="round"/>
+  </g>
+ </g>
+ <path d="M60 100q-2-12 11-12h54q6 0 10-4l8-8q4-4 11-4h76q13 0 11 14l-10 62q-2 12-15 12H84q-12 0-14-12Z" fill="url(#front)" stroke="#a8a8ad"/>
+ <path d="M61 100q-2-11 10-11h54q6 0 11-4l8-8q4-4 11-4h75q11 0 10 12" stroke="white" stroke-width="2.2"/>
+ <path d="M61 100h177l-8 48q-2 11-14 11H84q-11 0-13-11Z" fill="url(#grain)" opacity=".37"/>
+ <path d="M73 151q3 7 11 7h132q9 0 12-7" stroke="white" stroke-opacity=".46"/>
+ <path d="M137 117h26l-7-7m7 17h-26l7 7" stroke="#fff" opacity=".7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M137 116h26l-7-7m7 17h-26l7 7" stroke="#5d5d62" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
