@@ -469,8 +469,8 @@ def test_i18n_env_query_and_accept_language(client: TestClient, tmp_path: Path) 
         assert ru_resp.json()["locale"] == "ru"
         i18n_data = ru_client.get("/api/v1/i18n").json()
         assert i18n_data["locale"] == "ru"
-        assert i18n_data["locale_labels"]["en"] == "English"
-        assert i18n_data["locale_labels"]["ru"] == "Русский"
+        assert i18n_data["locale_labels"]["en"] == "🇺🇸 English"
+        assert i18n_data["locale_labels"]["ru"] == "🇷🇺 Русский"
 
 
 def test_swagger_and_static_ui_clean(client: TestClient) -> None:
